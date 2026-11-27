@@ -5,23 +5,21 @@ import { seedData } from './lib/seed.js';
 import { sanitize } from './lib/validate.js';
 import { merge } from './lib/merge.js';
 import { pushSnapshot } from './lib/snapshots.js';
-import {
-  currentEmail,
-  fetchRemote,
-  onAuthChange,
-  pushRemote,
-  signOut as remoteSignOut,
-  subscribeRemote,
-  supabaseEnabled,
-} from './lib/supabase.js';
+import { alCambiarSesion, enviarEstado, leerSesion, signOut, traerEstado } from './lib/servidor.js';
+import { sincronizarUnaVez, type Marca } from './lib/sincronizador.js';
 
 const STORAGE_KEY = 'recetario:v1';
+const MARCA_KEY = 'recetario:sync';
+/** Foto fija de lo que había en este móvil antes de pasar a Neon. No se toca más. */
+const COPIA_PREVIA_KEY = 'recetario:copia-antes-de-neon';
+/** Cada cuánto se mira si la otra persona (o WhatsApp) ha cambiado algo. */
+const SEGUNDOS_ENTRE_CONSULTAS = 15;
 
 export type SyncState = 'local' | 'cargando' | 'guardando' | 'ok' | 'error' | 'sin-sesion';
 
 interface StoreValue {
   data: AppData;
-  /** Aplica un cambio; se persiste solo (local + Supabase si esta configurado). */
+  /** Aplica un cambio; se persiste solo (en el movil y en el servidor). */
   update: (fn: (prev: AppData) => AppData) => void;
   /**
    * Sustituye TODO el recetario (import de JSON editado por una IA).
@@ -32,9 +30,9 @@ interface StoreValue {
   mergeIn: (parcial: Partial<AppData>) => void;
   sync: SyncState;
   syncError: string | null;
-  /** Email de la sesion de Supabase, si hay. */
-  email: string | null;
-  signOut: () => Promise<void>;
+  /** Nombre de quien ha iniciado sesion, si hay. */
+  usuario: string | null;
+  signOut: () => void;
 }
 
 const StoreCtx = createContext<StoreValue | null>(null);
@@ -57,72 +55,124 @@ function saveLocal(data: AppData) {
   }
 }
 
+/**
+ * Un movil que ya tenia datos y nunca ha sincronizado con este servidor los
+ * envia la primera vez, para que se junten con los del otro.
+ */
+function loadMarca(): Marca {
+  try {
+    const guardada = localStorage.getItem(MARCA_KEY);
+    if (guardada) return JSON.parse(guardada) as Marca;
+    const previo = localStorage.getItem(STORAGE_KEY);
+    if (!previo) return { version: null, pendiente: false, reemplazar: false };
+    if (!localStorage.getItem(COPIA_PREVIA_KEY)) localStorage.setItem(COPIA_PREVIA_KEY, previo);
+    return { version: null, pendiente: true, reemplazar: false };
+  } catch {
+    return { version: null, pendiente: false, reemplazar: false };
+  }
+}
+
+function saveMarca(marca: Marca) {
+  try {
+    localStorage.setItem(MARCA_KEY, JSON.stringify(marca));
+  } catch {
+    // Igual que arriba.
+  }
+}
+
 export function StoreProvider({ children }: { children: ReactNode }) {
+  // La marca se lee antes que nada: decide si lo que hay en el movil esta por enviar.
+  const [marcaInicial] = useState(loadMarca);
   const [data, setData] = useState<AppData>(loadLocal);
-  const [sync, setSync] = useState<SyncState>(supabaseEnabled ? 'cargando' : 'local');
+  const [usuario, setUsuario] = useState(() => leerSesion()?.nombre ?? null);
+  const [sync, setSync] = useState<SyncState>(usuario ? 'cargando' : 'sin-sesion');
   const [syncError, setSyncError] = useState<string | null>(null);
-  const [email, setEmail] = useState<string | null>(null);
 
-  /** Datos pendientes de subir, para no perder cambios rapidos seguidos. */
-  const pending = useRef<AppData | null>(null);
+  const datos = useRef(data);
+  const marca = useRef(marcaInicial);
+  const ediciones = useRef(0);
+  const enVuelo = useRef(false);
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
-  /** Evita reenviar a Supabase lo que acaba de llegar de Supabase. */
-  const skipPush = useRef(false);
 
-  const flush = useCallback(async () => {
-    const payload = pending.current;
-    pending.current = null;
-    if (!payload || !supabaseEnabled) return;
-    setSync('guardando');
+  const poner = useCallback((next: AppData) => {
+    datos.current = next;
+    saveLocal(next);
+    setData(next);
+  }, []);
+
+  const ponerMarca = useCallback((m: Marca) => {
+    marca.current = m;
+    saveMarca(m);
+  }, []);
+
+  const sincronizar = useCallback(async () => {
+    if (enVuelo.current || !leerSesion()) return;
+    enVuelo.current = true;
+    if (marca.current.pendiente) setSync('guardando');
     try {
-      await pushRemote(payload);
-      setSync('ok');
+      let queda = true;
+      for (let i = 0; i < 3 && queda; i++) {
+        queda = await sincronizarUnaVez({
+          datos: () => datos.current,
+          ediciones: () => ediciones.current,
+          marca: () => marca.current,
+          guardar: (next, m) => {
+            ponerMarca(m);
+            if (next) poner(sanitize(next).data);
+          },
+          traer: traerEstado,
+          enviar: enviarEstado,
+        });
+      }
+      if (leerSesion()) setSync(queda ? 'guardando' : 'ok');
       setSyncError(null);
     } catch (e) {
-      setSync('error');
+      // Sin red o servidor caido: lo pendiente se queda marcado y se reintenta.
+      if (leerSesion()) setSync('error');
       setSyncError(e instanceof Error ? e.message : String(e));
+    } finally {
+      enVuelo.current = false;
     }
-  }, []);
+  }, [poner, ponerMarca]);
+
+  /** Guarda un cambio local y programa el envio. */
+  const aplicar = useCallback(
+    (next: AppData, reemplazar = false) => {
+      ediciones.current += 1;
+      ponerMarca({
+        ...marca.current,
+        pendiente: true,
+        reemplazar: reemplazar || marca.current.reemplazar,
+      });
+      poner(next);
+      // Agrupamos rafagas de ediciones en un solo envio.
+      if (timer.current) clearTimeout(timer.current);
+      timer.current = setTimeout(() => void sincronizar(), 600);
+    },
+    [poner, ponerMarca, sincronizar],
+  );
 
   const update = useCallback(
     (fn: (prev: AppData) => AppData) => {
-      setData((prev) => {
-        const next = { ...fn(prev), updatedAt: new Date().toISOString() };
-        saveLocal(next);
-        if (supabaseEnabled) {
-          pending.current = next;
-          if (timer.current) clearTimeout(timer.current);
-          timer.current = setTimeout(() => void flush(), 600);
-        }
-        return next;
-      });
+      aplicar({ ...fn(datos.current), updatedAt: new Date().toISOString() });
     },
-    [flush],
+    [aplicar],
   );
 
   const replaceAll = useCallback(
     (next: AppData, motivo = 'antes de sobrescribir') => {
-      setData((prev) => {
-        pushSnapshot(prev, motivo);
-        // Los gastos se gestionan solo desde su pestana (con `update`). Este
-        // reemplazo sirve para el recetario (respuesta de una IA, reiniciar,
-        // restaurar una copia) y NUNCA toca las cuentas: aunque `next` traiga
-        // una lista vacia, aqui se conservan las actuales.
-        const conGastos: AppData = { ...next, gastos: prev.gastos ?? [] };
-        const stamped = { ...conGastos, updatedAt: new Date().toISOString() };
-        saveLocal(stamped);
-        if (!supabaseEnabled || skipPush.current) {
-          skipPush.current = false;
-          return stamped;
-        }
-        pending.current = stamped;
-        if (timer.current) clearTimeout(timer.current);
-        // Agrupamos rafagas de ediciones en una sola escritura.
-        timer.current = setTimeout(() => void flush(), 600);
-        return stamped;
-      });
+      const prev = datos.current;
+      pushSnapshot(prev, motivo);
+      // Los gastos se gestionan solo desde su pestana (con `update`). Este
+      // reemplazo sirve para el recetario (respuesta de una IA, reiniciar,
+      // restaurar una copia) y NUNCA toca las cuentas: aunque `next` traiga
+      // una lista vacia, aqui se conservan las actuales.
+      aplicar(
+        { ...next, gastos: prev.gastos ?? [], deleted: prev.deleted, updatedAt: new Date().toISOString() },
+        true,
+      );
     },
-    [flush],
+    [aplicar],
   );
 
   /**
@@ -132,126 +182,60 @@ export function StoreProvider({ children }: { children: ReactNode }) {
    */
   const mergeIn = useCallback(
     (parcial: Partial<AppData>) => {
-      setData((prev) => {
-        pushSnapshot(prev, 'antes de fusionar');
-        const ahora = new Date().toISOString();
-        // El parche llega sellado ahora mismo para que gane a lo que ya habia.
-        const entrante: AppData = {
-          ...prev,
-          ...parcial,
-          recipes: (parcial.recipes ?? []).map((r) => ({ ...r, updatedAt: ahora })),
-          plan: (parcial.plan ?? []).map((e) => ({ ...e, updatedAt: ahora })),
-          events: (parcial.events ?? []).map((e) => ({ ...e, updatedAt: ahora })),
-          compra: (parcial.compra ?? []).map((c) => ({ ...c, updatedAt: ahora })),
-          updatedAt: ahora,
-        };
-        const next = merge(prev, entrante);
-        saveLocal(next);
-        if (supabaseEnabled) {
-          pending.current = next;
-          if (timer.current) clearTimeout(timer.current);
-          timer.current = setTimeout(() => void flush(), 600);
-        }
-        return next;
-      });
+      const prev = datos.current;
+      pushSnapshot(prev, 'antes de fusionar');
+      const ahora = new Date().toISOString();
+      // El parche llega sellado ahora mismo para que gane a lo que ya habia.
+      const entrante: AppData = {
+        ...prev,
+        ...parcial,
+        recipes: (parcial.recipes ?? []).map((r) => ({ ...r, updatedAt: ahora })),
+        plan: (parcial.plan ?? []).map((e) => ({ ...e, updatedAt: ahora })),
+        events: (parcial.events ?? []).map((e) => ({ ...e, updatedAt: ahora })),
+        compra: (parcial.compra ?? []).map((c) => ({ ...c, updatedAt: ahora })),
+        updatedAt: ahora,
+      };
+      aplicar(merge(prev, entrante));
     },
-    [flush],
+    [aplicar],
   );
 
-  // Sesion de Supabase.
+  // Entradas y salidas.
+  useEffect(
+    () =>
+      alCambiarSesion((s) => {
+        setUsuario(s?.nombre ?? null);
+        setSync(s ? 'cargando' : 'sin-sesion');
+      }),
+    [],
+  );
+
+  // Con sesion: al entrar, al volver a la app, al recuperar red y cada poco.
   useEffect(() => {
-    if (!supabaseEnabled) return;
-    let alive = true;
-    void currentEmail().then((mail) => {
-      if (!alive) return;
-      setEmail(mail);
-      if (!mail) setSync('sin-sesion');
-    });
-    const off = onAuthChange((mail) => {
-      setEmail(mail);
-      setSync(mail ? 'cargando' : 'sin-sesion');
-    });
+    if (!usuario) return;
+    void sincronizar();
+    const alVolver = () => void sincronizar();
+    // Al ocultarse tambien: sube lo que quede pendiente antes de que lo cierren.
+    const alOcultar = () => {
+      if (marca.current.pendiente) void sincronizar();
+    };
+    const intervalo = setInterval(() => {
+      if (document.visibilityState === 'visible') void sincronizar();
+    }, SEGUNDOS_ENTRE_CONSULTAS * 1000);
+    document.addEventListener('visibilitychange', alVolver);
+    window.addEventListener('online', alVolver);
+    window.addEventListener('pagehide', alOcultar);
     return () => {
-      alive = false;
-      off();
+      clearInterval(intervalo);
+      document.removeEventListener('visibilitychange', alVolver);
+      window.removeEventListener('online', alVolver);
+      window.removeEventListener('pagehide', alOcultar);
     };
-  }, []);
-
-  // Carga inicial desde Supabase y escucha de cambios de la otra persona.
-  useEffect(() => {
-    if (!supabaseEnabled || !email) return;
-    let alive = true;
-
-    void (async () => {
-      try {
-        const row = await fetchRemote();
-        if (!alive) return;
-        if (!row) {
-          // Primera vez: sembramos la fila compartida con lo que haya en local.
-          pending.current = data;
-          await flush();
-        } else {
-          const remote = sanitize(row.data).data;
-          setData((local) => {
-            // Se fusiona elemento a elemento: lo que hizo cada uno se conserva.
-            const fusionado = merge(local, remote);
-            saveLocal(fusionado);
-            // Si al fusionar aportamos algo que el servidor no tenia, lo subimos.
-            if (JSON.stringify(fusionado) !== JSON.stringify(remote)) {
-              pending.current = fusionado;
-              void flush();
-            }
-            return fusionado;
-          });
-          setSync('ok');
-        }
-      } catch (e) {
-        if (!alive) return;
-        setSync('error');
-        setSyncError(e instanceof Error ? e.message : String(e));
-      }
-    })();
-
-    const unsub = subscribeRemote((row) => {
-      const remote = sanitize(row.data).data;
-      setData((local) => {
-        const fusionado = merge(local, remote);
-        if (JSON.stringify(fusionado) === JSON.stringify(local)) return local;
-        skipPush.current = true;
-        saveLocal(fusionado);
-        return fusionado;
-      });
-    });
-
-    return () => {
-      alive = false;
-      unsub();
-    };
-    // `data` solo se usa para sembrar la fila la primera vez; no queremos
-    // reconectar el canal en cada tecleo.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [email, flush]);
-
-  // Al cerrar la pestana, subimos lo que quede pendiente.
-  useEffect(() => {
-    const onHide = () => {
-      if (pending.current) void flush();
-    };
-    document.addEventListener('visibilitychange', onHide);
-    window.addEventListener('pagehide', onHide);
-    return () => {
-      document.removeEventListener('visibilitychange', onHide);
-      window.removeEventListener('pagehide', onHide);
-    };
-  }, [flush]);
-
-  const signOut = useCallback(async () => {
-    await remoteSignOut();
-  }, []);
+  }, [usuario, sincronizar]);
 
   const value = useMemo<StoreValue>(
-    () => ({ data, update, replaceAll, mergeIn, sync, syncError, email, signOut }),
-    [data, update, replaceAll, mergeIn, sync, syncError, email, signOut],
+    () => ({ data, update, replaceAll, mergeIn, sync, syncError, usuario, signOut }),
+    [data, update, replaceAll, mergeIn, sync, syncError, usuario],
   );
 
   return <StoreCtx.Provider value={value}>{children}</StoreCtx.Provider>;

@@ -1,5 +1,6 @@
 import { readdir, readFile } from 'node:fs/promises';
 import { join } from 'node:path';
+import { fileURLToPath } from 'node:url';
 
 /**
  * Comprueba que ningun secreto de servidor acaba en el bundle publico.
@@ -11,21 +12,23 @@ import { join } from 'node:path';
  *   node scripts/verificar-secretos.mjs
  */
 
-const DIST = new URL('../dist/', import.meta.url).pathname;
+const DIST = fileURLToPath(new URL('../dist/', import.meta.url));
 
 /** Nombres que jamas deben aparecer en el bundle. */
 const PROHIBIDOS = [
-  'SUPABASE_SERVICE_ROLE_KEY',
+  'DATABASE_URL',
+  'SESSION_SECRET',
   'GOOGLE_CLIENT_SECRET',
   'APP_SECRET',
-  'service_role',
+  'postgres://',
+  'postgresql://',
 ];
 
 /**
  * Valores reales, si estan en el entorno. En local no suelen estar; en CI si,
  * y ahi es donde mas importa.
  */
-const VALORES = [process.env.SUPABASE_SERVICE_ROLE_KEY, process.env.GOOGLE_CLIENT_SECRET, process.env.APP_SECRET]
+const VALORES = [process.env.DATABASE_URL, process.env.SESSION_SECRET, process.env.GOOGLE_CLIENT_SECRET, process.env.APP_SECRET]
   .filter((v) => typeof v === 'string' && v.length > 20);
 
 async function ficheros(dir) {

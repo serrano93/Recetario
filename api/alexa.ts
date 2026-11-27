@@ -13,7 +13,7 @@ import {
   resolverMomento,
   resolverPersona,
 } from '../src/lib/alexa.js';
-import { guardarRecetario, leerRecetario } from './_lib/supabase.js';
+import { guardarRecetario, leerRecetario } from './_lib/db.js';
 import { FirmaInvalida, marcaDeTiempoValida, verificarPeticion } from './_lib/alexaVerify.js';
 
 /**

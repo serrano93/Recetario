@@ -187,7 +187,7 @@ export interface Tombstone {
 /**
  * Ajustes de la sincronizacion con Google Calendar.
  * Aqui NO hay secretos: los tokens viven en la tabla `integraciones` de
- * Supabase, a la que el navegador no llega. Esto se sirve al cliente entero.
+ * la base de datos, a la que el navegador no llega. Esto se sirve al cliente entero.
  */
 export interface AjustesGoogle {
   /** Traer del calendario quien no come en casa. */

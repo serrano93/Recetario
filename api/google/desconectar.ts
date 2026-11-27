@@ -1,5 +1,6 @@
 import type { VercelRequest, VercelResponse } from '@vercel/node';
-import { borrarIntegracion, usuarioDe } from '../_lib/supabase.js';
+import { borrarIntegracion } from '../_lib/db.js';
+import { usuarioDe } from '../_lib/sesion.js';
 
 /**
  * Desconecta el calendario de una persona: borra su refresh token.
@@ -10,7 +11,7 @@ import { borrarIntegracion, usuarioDe } from '../_lib/supabase.js';
  */
 export default async function handler(req: VercelRequest, res: VercelResponse) {
   if (req.method !== 'POST') return res.status(405).json({ error: 'Usa POST.' });
-  if (!(await usuarioDe(req.headers.authorization))) {
+  if (!usuarioDe(req.headers.authorization)) {
     return res.status(401).json({ error: 'Necesitas iniciar sesión.' });
   }
 

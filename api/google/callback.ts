@@ -1,6 +1,6 @@
 import type { VercelRequest, VercelResponse } from '@vercel/node';
 import { canjearCodigo, verificarEstado } from '../_lib/google.js';
-import { guardarIntegracion } from '../_lib/supabase.js';
+import { guardarIntegracion } from '../_lib/db.js';
 
 /** Cuanto vale un enlace de consentimiento antes de caducar. */
 const MINUTOS_VALIDO = 15;
@@ -27,8 +27,8 @@ padding:10px 18px;border-radius:999px;font-weight:600}
 /**
  * Recibe el codigo de Google, lo canjea y guarda el refresh token.
  *
- * El refresh token se queda en la tabla `integraciones`, que no tiene ninguna
- * policy de RLS: solo lo ve el servidor. Nunca sale de aqui hacia el navegador.
+  * El refresh token se queda en la tabla `integraciones`, que el navegador no
+  * puede leer: solo lo usa el servidor.
  */
 export default async function handler(req: VercelRequest, res: VercelResponse) {
   res.setHeader('Content-Type', 'text/html; charset=utf-8');

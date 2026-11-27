@@ -130,78 +130,59 @@ npm test     # tests de la fusión y del mapeo de calendario
 npm run verify   # build + tests + comprobar que no se filtran secretos
 ```
 
-Sin más configuración la app ya funciona, guardando los datos en el navegador.
+Con `npm run dev` la app funciona guardando solo en el navegador. Para probarla
+entera, con acceso y sincronización, `npm run local`: levanta las funciones de
+`api/` sobre un Postgres en memoria (usuarios `javier` y `andrea`, contraseña
+`prueba-local`).
 
 ## En producción
 
 - **App:** https://recetitasamorosas.vercel.app
-- **Backend:** proyecto Supabase `recetario` (región `eu-west-1`).
+- **Base de datos:** Neon (Postgres). El esquema está en [`db/schema.sql`](db/schema.sql).
 
 La rama de producción es `claude/hola-8ryaj0`: cada push despliega solo.
 En el móvil, *Compartir → Añadir a pantalla de inicio* la instala como app
 (el manifest y los iconos ya están puestos).
 
-Ya están configurados: el esquema y sus políticas RLS, Realtime, el registro
-público **desactivado**, las URLs de redirección, las variables de entorno en
-Vercel y las credenciales de Google Calendar.
-
-Queda por hacer a mano: **crear las dos cuentas** (ver abajo) y **publicar la app
-en Google Cloud** si sigue en estado "Prueba" (ver Google Calendar).
-
 ## Cómo funciona el acceso
 
-Se entra con **nombre y contraseña**, sin email. Supabase exige un email
-internamente, así que el nombre se traduce a una cuenta interna:
-`Andrea` → `andrea@recetario.app`. Ese dominio no recibe correo nunca; es solo
-un identificador (`emailDe()` en `src/lib/supabase.ts`).
+Se entra con **nombre y contraseña**, sin email. Las cuentas viven en la tabla
+`usuarios` (contraseña cifrada con scrypt) y la sesión es un texto firmado con
+`SESSION_SECRET` que dura 180 días. Cinco fallos seguidos bloquean la cuenta 15
+minutos. No hay registro: solo existen las cuentas creadas a mano.
 
-Todo el recetario vive en **una sola fila** de la tabla `recetario`. Las
-políticas RLS solo dejan leer y escribir a usuarios con sesión iniciada, y el
-registro público está desactivado: solo existen las cuentas creadas a mano.
-
-La clave `anon` del cliente es pública por diseño (va en el bundle del
-navegador); la seguridad la da RLS, no ocultarla. Comprobado contra producción:
-con la clave anon a secas, un `SELECT` devuelve vacío, un `INSERT` es rechazado
-con `42501` y `signup` responde `signup_disabled`.
+El navegador **nunca habla con la base de datos**: todo pasa por `api/`, que
+comprueba la sesión.
 
 ### Crear o cambiar una cuenta
 
-En *Supabase → Authentication → Users → Add user → Create new user*:
+Con `DATABASE_URL` en `.env.local`:
 
-- **Email:** el nombre en minúsculas y sin acentos, más `@recetario.app`
-  (`andrea@recetario.app`, `javier@recetario.app`).
-- **Password:** la que queráis.
-- Marca **Auto Confirm User**, o la cuenta se queda esperando una confirmación
-  por correo que nunca llegará.
+```bash
+npm run usuario -- javier
+npm run usuario -- andrea
+```
 
-Para cambiar una contraseña, en esa misma pantalla: *⋯ → Reset password*.
+Pide la contraseña sin enseñarla. Repetirlo la cambia.
 
 ## Montarlo de cero en otra cuenta
 
-1. Crea un proyecto en [supabase.com](https://supabase.com).
-2. **SQL Editor** → pega y ejecuta [`supabase/schema.sql`](supabase/schema.sql).
-3. **Authentication → Providers → Email**: activado, y **desactiva "Allow new
-   users to sign up"**.
-4. **Authentication → URL Configuration**: la URL de Vercel en *Site URL* y en
-   *Redirect URLs* (si no, el enlace de acceso no vuelve a la app).
-5. **Authentication → Users → Add user**: crea las cuentas con Auto Confirm.
-6. En Vercel, **Settings → Environment Variables** (valores en Supabase →
-   *Project Settings → API*):
+1. Crea un proyecto en [neon.tech](https://neon.tech) y copia la cadena de conexión.
+2. En Vercel, **Settings → Environment Variables**:
 
    ```
-   VITE_SUPABASE_URL=https://xxxxx.supabase.co
-   VITE_SUPABASE_ANON_KEY=eyJhbGci...
+   DATABASE_URL=postgresql://...
+   SESSION_SECRET=<texto aleatorio de 32 caracteres o más>
    ```
 
-7. Vuelve a desplegar.
-
-Para desarrollo local, los mismos valores en un `.env.local`.
+3. En local, los mismos valores en `.env.local`.
+4. `npm run bd:preparar` y crea las cuentas.
+5. Despliega.
 
 ## Backend
 
-Las funciones serverless viven en `api/` y las despliega Vercel sola. Hacen falta
-porque el navegador no puede guardar un refresh token de Google ni recibir la
-llamada de Alexa.
+Las funciones serverless viven en `api/` y las despliega Vercel sola: acceso,
+sincronización, Google Calendar y Alexa.
 
 El `rewrites` de `vercel.json` lleva una negación (`/((?!api/).*)`) a propósito:
 sin ella, el catch-all de la SPA se traga las rutas de API y `/api/loquesea`
@@ -379,7 +360,7 @@ Si cambias los nombres de las personas en la app, actualiza también el tipo
 Todo el estado es un único objeto JSON (`AppData` en `src/types.ts`). Es una
 decisión deliberada: los datos son pequeños, siempre se leen enteros, y así
 "exportar para la IA" es exactamente lo mismo que hay en la base de datos.
-En Supabase vive en **una sola fila** de la tabla `recetario`.
+En Neon vive en la tabla `documento`, salvo los gastos, que van fila a fila en `gastos`.
 
 ```
 src/
@@ -394,7 +375,8 @@ src/
     plan.ts         quién come en casa cada día
     validate.ts     saneado de JSON de fuera; nunca lanza
     aiPrompt.ts     instrucciones que acompañan al export
-    supabase.ts     sincronización opcional (carga perezosa)
+    servidor.ts     acceso y llamadas a api/
+    sincronizador.ts reglas de la sincronización (+ tests)
     merge.ts        fusión sin perder lo que hizo el otro (+ merge.test.ts)
     valoracion.ts   estrellas por persona y media (+ tests)
     secciones.ts    en qué parte del súper está cada cosa (+ tests)
@@ -404,7 +386,9 @@ src/
     googleClient.ts llamadas a api/google desde el navegador
 api/
   ping.ts         comprueba que las funciones responden
-  _lib/           supabase con service_role, y cliente de Google
+  login.ts        entrar con nombre y contraseña
+  datos.ts        sincronización de la app
+  _lib/           base de datos (+ tests), sesiones y cliente de Google
   google/         auth, callback, sync, estado, desconectar
   alexa.ts        endpoint de la skill, con verificacion de firma
 scripts/
@@ -416,8 +400,11 @@ scripts/
 Notas de implementación:
 
 - **Escritura local primero.** Cada cambio se guarda en `localStorage` al
-  instante y se sube a Supabase agrupado (600 ms), así la app responde igual sin
+  instante y se sube al servidor agrupado (600 ms), así la app responde igual sin
   cobertura y no se pierde nada al cerrar la pestaña.
+- **Versiones.** El servidor numera cada cambio. Un móvil al día manda tal cual;
+  uno atrasado se fusiona. Los demás cambios llegan al volver a la app o, con
+  ella abierta, en unos 15 segundos.
 - **Conflictos.** Se fusiona elemento a elemento (`src/lib/merge.ts`), no
   documento entero: si Andrea tacha la compra en el súper mientras Javi edita una
   receta, se conservan las dos cosas. Cada receta, comida y plan lleva su propio
@@ -432,7 +419,5 @@ Notas de implementación:
 - **Funciona sin cobertura.** `public/sw.js` precachea el HTML y los ficheros que
   este declara, así que la app abre en el súper sin señal. El HTML va
   *network-first*, para que una versión nueva entre siempre que haya red.
-- **Supabase se carga con `import()` dinámico**: si no está configurado, el
-  navegador no llega a descargar la librería.
 - **Tipografías auto-alojadas** en `public/fonts`: sin peticiones a terceros y
   legibles aunque no haya red en el supermercado.

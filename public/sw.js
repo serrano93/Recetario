@@ -12,7 +12,7 @@
  *    siempre te llevas la version nueva, y sin red se abre la ultima que fue
  *    bien. Asi se evita el clasico "la PWA se quedo pillada en una version
  *    vieja para siempre".
- *  - Todo lo demas (Supabase incluido): red directa, sin tocar. La
+ *  - Todo lo demas (`/api` incluido): red directa, sin tocar. La
  *    sincronizacion ya tiene su propia logica de local-primero y cachear sus
  *    respuestas solo serviria para mostrar datos rancios.
  */
@@ -88,7 +88,8 @@ self.addEventListener('fetch', (event) => {
   if (request.method !== 'GET') return;
 
   const url = new URL(request.url);
-  if (url.origin !== self.location.origin) return; // Supabase y demas, a su aire.
+  if (url.origin !== self.location.origin) return;
+  if (url.pathname.startsWith('/api/')) return; // Datos siempre frescos, nunca de cache.
 
   if (esEstatico(url)) {
     event.respondWith(

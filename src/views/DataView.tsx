@@ -3,7 +3,6 @@ import { useStore } from '../store.js';
 import { buildAiPrompt } from '../lib/aiPrompt.js';
 import { parseJsonLoose, sanitize, sanitizePartial } from '../lib/validate.js';
 import { seedData } from '../lib/seed.js';
-import { supabaseEnabled } from '../lib/supabase.js';
 import { describeSnapshot, listSnapshots, timeAgo, type Snapshot } from '../lib/snapshots.js';
 import { IconCopy } from '../components/icons.js';
 import { GoogleSettings } from '../components/GoogleSettings.js';
@@ -14,7 +13,7 @@ import { GoogleSettings } from '../components/GoogleSettings.js';
  * Tambien vive aqui la configuracion: nombres, despensa y sesion.
  */
 export function DataView() {
-  const { data, replaceAll, mergeIn, update, email, signOut, sync, syncError } = useStore();
+  const { data, replaceAll, mergeIn, update, usuario, signOut, sync, syncError } = useStore();
   const [pegado, setPegado] = useState('');
   const [modo, setModo] = useState<'fusionar' | 'sobrescribir'>('fusionar');
   const [aviso, setAviso] = useState<{ tipo: 'ok' | 'error'; texto: string; detalles?: string[] } | null>(null);
@@ -249,25 +248,24 @@ export function DataView() {
 
       <div className="section-title">Sincronización</div>
       <div className="card" style={{ padding: 14 }}>
-        {supabaseEnabled ? (
+        {usuario ? (
           <>
             <p className="small" style={{ marginTop: 0 }}>
-              Conectado como <strong>{email?.split('@')[0] ?? 'sin sesión'}</strong>. Los cambios se comparten entre
-              los dos automáticamente.
+              Conectado como <strong>{usuario}</strong>. Los cambios se comparten entre los dos automáticamente.
             </p>
             {sync === 'error' && syncError && (
               <div className="banner banner-error" style={{ marginBottom: 10 }}>
                 Error al sincronizar: {syncError}
               </div>
             )}
-            <button className="btn" onClick={() => void signOut()}>
+            <button className="btn" onClick={signOut}>
               Cerrar sesión
             </button>
           </>
         ) : (
           <p className="small muted" style={{ margin: 0 }}>
-            Ahora mismo los datos solo viven en este navegador. Configura Supabase (ver README) para
-            compartirlos entre los dos móviles.
+            Ahora mismo los cambios solo se guardan en este móvil. Cierra y vuelve a abrir la app para
+            iniciar sesión y compartirlos.
           </p>
         )}
       </div>

@@ -1,6 +1,6 @@
 import type { VercelRequest, VercelResponse } from '@vercel/node';
 import { configurado, firmarEstado, urlDeConsentimiento } from '../_lib/google.js';
-import { usuarioDe } from '../_lib/supabase.js';
+import { usuarioDe } from '../_lib/sesion.js';
 
 /**
  * Arranca el OAuth de Google para una persona.
@@ -15,7 +15,7 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
     return res.status(503).json({ error: 'Google no está configurado en el servidor.' });
   }
 
-  const quien = await usuarioDe(req.headers.authorization);
+  const quien = usuarioDe(req.headers.authorization);
   if (!quien) return res.status(401).json({ error: 'Necesitas iniciar sesión.' });
 
   const personId = String((req.body as { personId?: string })?.personId ?? '').trim();

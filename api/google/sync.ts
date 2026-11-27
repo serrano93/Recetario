@@ -16,13 +16,8 @@ import {
   listarCalendarios,
   listarEventos,
 } from '../_lib/google.js';
-import {
-  borrarIntegracion,
-  guardarRecetario,
-  leerRecetario,
-  listarIntegraciones,
-  usuarioDe,
-} from '../_lib/supabase.js';
+import { borrarIntegracion, guardarRecetario, leerRecetario, listarIntegraciones } from '../_lib/db.js';
+import { usuarioDe } from '../_lib/sesion.js';
 
 /** Cuantos dias por delante se sincronizan. */
 const VENTANA = 14;
@@ -54,7 +49,7 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
   // El cron de Vercel se identifica con su propia cabecera; las personas, con
   // su sesion. Cualquier otra cosa se queda fuera.
   const esCron = req.headers['x-vercel-cron'] !== undefined;
-  if (!esCron && !(await usuarioDe(req.headers.authorization))) {
+  if (!esCron && !usuarioDe(req.headers.authorization)) {
     return res.status(401).json({ error: 'Necesitas iniciar sesión.' });
   }
 

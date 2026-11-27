@@ -8,7 +8,6 @@ import { GastosView } from './views/GastosView.js';
 import { DataView } from './views/DataView.js';
 import { Login } from './components/Login.js';
 import { IconBook, IconCalendar, IconCart, IconChef, IconData, IconWallet } from './components/icons.js';
-import { supabaseEnabled } from './lib/supabase.js';
 import { sincronizarGoogle } from './lib/googleClient.js';
 
 /** No merece la pena sincronizar mas a menudo que esto al abrir la app. */
@@ -25,12 +24,12 @@ const MINUTOS_ENTRE_SYNC = 30;
  * que a alguien se le ocurra entrar en la pestana Datos.
  */
 function useSyncAlAbrir(): string[] {
-  const { data, email } = useStore();
+  const { data, usuario } = useStore();
   const hecho = useRef(false);
   const [caducados, setCaducados] = useState<string[]>([]);
 
   useEffect(() => {
-    if (!email || hecho.current) return;
+    if (!usuario || hecho.current) return;
     const g = data.integraciones?.google;
     if (!g || (!g.leer && !g.escribir)) return;
     const ultima = g.ultimaSync ? Date.parse(g.ultimaSync) : 0;
@@ -41,7 +40,7 @@ function useSyncAlAbrir(): string[] {
     void sincronizarGoogle()
       .then((r) => setCaducados(r.caducados ?? []))
       .catch(() => {});
-  }, [email, data.integraciones?.google]);
+  }, [usuario, data.integraciones?.google]);
 
   return caducados;
 }
@@ -84,7 +83,7 @@ function Shell() {
   const [tab, setTab] = useState<Tab>('semana');
   const [saltarLogin, setSaltarLogin] = useState(false);
 
-  if (supabaseEnabled && sync === 'sin-sesion' && !saltarLogin) {
+  if (sync === 'sin-sesion' && !saltarLogin) {
     return <Login onSkip={() => setSaltarLogin(true)} />;
   }
 

@@ -1,6 +1,7 @@
 import type { VercelRequest, VercelResponse } from '@vercel/node';
 import { configurado } from '../_lib/google.js';
-import { listarIntegraciones, usuarioDe } from '../_lib/supabase.js';
+import { listarIntegraciones } from '../_lib/db.js';
+import { usuarioDe } from '../_lib/sesion.js';
 
 /**
  * Quien tiene el calendario conectado.
@@ -9,7 +10,7 @@ import { listarIntegraciones, usuarioDe } from '../_lib/supabase.js';
  * pinta la seccion de ajustes.
  */
 export default async function handler(req: VercelRequest, res: VercelResponse) {
-  if (!(await usuarioDe(req.headers.authorization))) {
+  if (!usuarioDe(req.headers.authorization)) {
     return res.status(401).json({ error: 'Necesitas iniciar sesión.' });
   }
   if (!configurado()) return res.status(200).json({ configurado: false, conectados: [] });

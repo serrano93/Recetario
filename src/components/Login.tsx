@@ -1,14 +1,11 @@
 import { useState } from 'react';
-import { signIn } from '../lib/supabase.js';
+import { signIn } from '../lib/servidor.js';
 import { IconChef } from './icons.js';
 
 /** Recuerda quien entro la ultima vez en este movil, para no teclearlo cada dia. */
 const ULTIMO_NOMBRE = 'recetario:ultimo-nombre';
 
-/**
- * Acceso con nombre y contraseña. No se pide email: cada nombre se traduce por
- * dentro a una cuenta interna de Supabase.
- */
+/** Acceso con nombre y contraseña. No se pide email. */
 export function Login({ onSkip }: { onSkip: () => void }) {
   const [nombre, setNombre] = useState(() => localStorage.getItem(ULTIMO_NOMBRE) ?? '');
   const [password, setPassword] = useState('');
