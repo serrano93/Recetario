@@ -1316,3 +1316,17 @@ select {
 .view-gastos .list {
   overflow: hidden;
 }
+
+.por-confirmar {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 12px 14px;
+  background: var(--accent-soft);
+  border-color: color-mix(in srgb, var(--accent) 35%, transparent);
+}
+
+.por-confirmar .row:first-child .grow {
+  display: flex;
+  flex-direction: column;
+}

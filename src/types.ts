@@ -231,6 +231,11 @@ export interface AppData {
    * Se gestiona solo desde la app: el export para la IA no lo incluye.
    */
   gastos?: Gasto[];
+  /**
+   * Gastos que han llegado por foto y esperan un si. No cuentan en el balance.
+   * Los crea el servidor; confirmar es pasarlos a `gastos`.
+   */
+  porConfirmar?: Gasto[];
   /** Ids borrados, para que la fusion no los resucite. Se podan a los 30 dias. */
   deleted?: Tombstone[];
   /** Ajustes de integraciones. Sin secretos: se sirve al navegador entero. */

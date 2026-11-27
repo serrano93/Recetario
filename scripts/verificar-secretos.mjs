@@ -18,6 +18,7 @@ const DIST = fileURLToPath(new URL('../dist/', import.meta.url));
 const PROHIBIDOS = [
   'DATABASE_URL',
   'SESSION_SECRET',
+  'GASTOS_TOKEN',
   'GOOGLE_CLIENT_SECRET',
   'APP_SECRET',
   'postgres://',
@@ -28,7 +29,7 @@ const PROHIBIDOS = [
  * Valores reales, si estan en el entorno. En local no suelen estar; en CI si,
  * y ahi es donde mas importa.
  */
-const VALORES = [process.env.DATABASE_URL, process.env.SESSION_SECRET, process.env.GOOGLE_CLIENT_SECRET, process.env.APP_SECRET]
+const VALORES = [process.env.DATABASE_URL, process.env.SESSION_SECRET, process.env.GASTOS_TOKEN, process.env.GOOGLE_CLIENT_SECRET, process.env.APP_SECRET]
   .filter((v) => typeof v === 'string' && v.length > 20);
 
 async function ficheros(dir) {

@@ -46,6 +46,14 @@ Los gastos **no se editan con una IA**: el documento que se copia en Ajustes no 
 incluye, y reemplazar o reiniciar el recetario nunca los toca — viven solo en su
 pestaña y se vacían únicamente borrándolos allí.
 
+### Apuntar hablando
+
+`POST /api/gastos` con `Authorization: Bearer $GASTOS_TOKEN` y `{ "accion", "quien", ... }`:
+`apuntar` (`concepto`, `importe`, y opcionales `pagado_por`, `de`, `fecha`, `pendiente`),
+`confirmar`, `corregir`, `borrar` y `balance`. Sin decir más, paga quien escribe y es de
+los dos. Lo apuntado con `pendiente` (fotos de tickets) no cuenta hasta confirmarlo, en el
+chat o en la app. Lo usan Lumen y n8n; la lógica está en `api/_lib/porChat.ts`.
+
 ## Los planes ("Javi come fuera", "Andrea de viaje")
 
 En la pestaña Semana, el botón **Plan** crea cualquier evento con título libre,

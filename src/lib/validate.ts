@@ -361,6 +361,9 @@ export function sanitize(input: unknown): ValidationResult {
       events,
       compra,
       gastos,
+      porConfirmar: asArray(raw.porConfirmar)
+        .map((v) => parseGasto(v, peopleIds))
+        .filter((x): x is Gasto => x !== null),
       deleted: parseTombstones(raw.deleted),
       integraciones: isRecord(raw.integraciones)
         ? { google: parseGoogle(raw.integraciones.google) }

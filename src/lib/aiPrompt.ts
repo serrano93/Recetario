@@ -16,6 +16,7 @@ export function buildAiPrompt(data: AppData): string {
   // "reemplazar" descuidado se los llevaria por delante.
   const sinGastos = { ...data } as Partial<AppData>;
   delete sinGastos.gastos;
+  delete sinGastos.porConfirmar;
 
   return `Actua como una API, no como un chat. Tu unica salida valida es un bloque
 JSON con el documento completo de nuestro recetario, modificado segun lo que te

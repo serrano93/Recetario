@@ -168,7 +168,13 @@ export function StoreProvider({ children }: { children: ReactNode }) {
       // restaurar una copia) y NUNCA toca las cuentas: aunque `next` traiga
       // una lista vacia, aqui se conservan las actuales.
       aplicar(
-        { ...next, gastos: prev.gastos ?? [], deleted: prev.deleted, updatedAt: new Date().toISOString() },
+        {
+          ...next,
+          gastos: prev.gastos ?? [],
+          porConfirmar: prev.porConfirmar,
+          deleted: prev.deleted,
+          updatedAt: new Date().toISOString(),
+        },
         true,
       );
     },

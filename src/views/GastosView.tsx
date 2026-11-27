@@ -23,6 +23,7 @@ export function GastosView() {
   const personas = data.people;
   const ids = personas.map((p) => p.id);
   const gastos = data.gastos ?? [];
+  const porConfirmar = data.porConfirmar ?? [];
   const { deuda, aportes } = resumenGastos(gastos, ids);
   const puestos = personas.filter((p) => (aportes.porPersona[p.id] ?? 0) > 0);
   const { desdeCuentas, meses } = historial(gastos);
@@ -45,6 +46,8 @@ export function GastosView() {
         gastos: lista.some((x) => x.id === g.id)
           ? lista.map((x) => (x.id === g.id ? sellado : x))
           : [...lista, sellado],
+        // Guardar un pendiente es confirmarlo.
+        porConfirmar: prev.porConfirmar?.filter((x) => x.id !== g.id),
       };
     });
     setAbierto(null);
@@ -55,6 +58,7 @@ export function GastosView() {
     update((prev) => ({
       ...prev,
       gastos: (prev.gastos ?? []).filter((x) => x.id !== g.id),
+      porConfirmar: prev.porConfirmar?.filter((x) => x.id !== g.id),
       deleted: conLapidas(prev, [g.id]),
     }));
     setAbierto(null);
@@ -111,6 +115,26 @@ export function GastosView() {
           </div>
         )}
       </div>
+
+      {porConfirmar.map((g) => (
+        <div key={g.id} className="card por-confirmar">
+          <div className="row">
+            <span className="grow">
+              <span className="gasto-concepto">{g.concepto}</span>
+              <span className="tiny muted">Por confirmar · {detalle(g)}</span>
+            </span>
+            <span className="gasto-importe">{formatearEuros(g.cantidad)}</span>
+          </div>
+          <div className="row">
+            <button type="button" className="btn btn-primary btn-sm grow" onClick={() => guardar(g)}>
+              Sí, apuntar
+            </button>
+            <button type="button" className="btn btn-sm grow" onClick={() => setAbierto(g)}>
+              Cambiar
+            </button>
+          </div>
+        </div>
+      ))}
 
       {gastos.length === 0 && (
         <div className="card">

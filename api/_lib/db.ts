@@ -20,7 +20,7 @@ export function usarConsulta(q: Consulta | null): void {
   actual = q;
 }
 
-function consulta(): Consulta {
+export function consulta(): Consulta {
   if (actual) return actual;
   const url = process.env.DATABASE_URL;
   if (!url) throw new Error('Falta DATABASE_URL en el servidor.');
@@ -43,7 +43,7 @@ async function leerDocumento(): Promise<Documento | null> {
 
 /** Escribe solo si nadie ha cambiado el documento desde `version` (null = no existía). */
 async function escribirDocumento(data: AppData, version: number | null): Promise<boolean> {
-  const { gastos: _fuera, ...sinGastos } = data;
+  const { gastos: _fuera, porConfirmar: _pendientes, ...sinGastos } = data;
   const valores = [ID, JSON.stringify(sinGastos), new Date().toISOString()];
   const filas =
     version === null
@@ -56,6 +56,14 @@ async function escribirDocumento(data: AppData, version: number | null): Promise
           [...valores, version],
         );
   return filas.length > 0;
+}
+
+/** Para cambios que no pasan por el documento (un gasto por WhatsApp). */
+export async function subirVersion(): Promise<void> {
+  await consulta()('update documento set version = version + 1, updated_at = $2 where id = $1', [
+    ID,
+    new Date().toISOString(),
+  ]);
 }
 
 /* --- Gastos ------------------------------------------------------------- */
@@ -73,10 +81,12 @@ function aGasto(f: Record<string, unknown>): Gasto {
   };
 }
 
-async function leerGastos(): Promise<{ gastos: Gasto[]; lapidas: Tombstone[] }> {
-  const filas = await consulta()("select * from gastos where estado = 'confirmado' order by fecha, creado, id");
+async function leerGastos(): Promise<{ gastos: Gasto[]; porConfirmar: Gasto[]; lapidas: Tombstone[] }> {
+  const filas = await consulta()('select * from gastos order by fecha, creado, id');
+  const vivas = filas.filter((f) => !f.borrado);
   return {
-    gastos: filas.filter((f) => !f.borrado).map(aGasto),
+    gastos: vivas.filter((f) => f.estado === 'confirmado').map(aGasto),
+    porConfirmar: vivas.filter((f) => f.estado === 'pendiente').map(aGasto),
     lapidas: filas.filter((f) => f.borrado).map((f) => ({ id: f.id as string, at: f.borrado as string })),
   };
 }
@@ -102,8 +112,8 @@ async function aplicarGastos(gastos: Gasto[], lapidas: Tombstone[]): Promise<voi
        on conflict (id) do update set
          fecha = excluded.fecha, concepto = excluded.concepto, centimos = excluded.centimos,
          pagado_por = excluded.pagado_por, imputado_a = excluded.imputado_a, ajuste = excluded.ajuste,
-         actualizado = excluded.actualizado, borrado = null
-       where excluded.actualizado > gastos.actualizado
+         actualizado = excluded.actualizado, borrado = null, estado = 'confirmado'
+       where (excluded.actualizado > gastos.actualizado or gastos.estado = 'pendiente')
          and (gastos.borrado is null or excluded.actualizado > gastos.borrado)`,
       [g.id, g.fecha, g.concepto, centimos, g.pagadoPor, g.imputadoA, g.ajuste === true, ahora, sello],
     );
@@ -125,7 +135,7 @@ export interface Estado {
 export async function leerEstado(): Promise<Estado> {
   const doc = await leerDocumento();
   if (!doc) return { version: 0, data: null };
-  const { gastos, lapidas } = await leerGastos();
+  const { gastos, porConfirmar, lapidas } = await leerGastos();
   const data = sanitize(doc.data).data;
   const deGastos = new Set(lapidas.map((l) => l.id));
   return {
@@ -133,6 +143,7 @@ export async function leerEstado(): Promise<Estado> {
     data: {
       ...data,
       gastos,
+      porConfirmar,
       deleted: [...(data.deleted ?? []).filter((l) => !deGastos.has(l.id)), ...lapidas],
     },
   };
@@ -175,7 +186,7 @@ export async function sincronizar({ data, base, reemplazar }: Peticion): Promise
     const siguiente =
       !guardado || reemplazar || base === doc!.version
         ? { ...entrante, deleted: lapidas }
-        : merge({ ...entrante, gastos: [] }, { ...guardado, gastos: [] });
+        : merge({ ...entrante, gastos: [], porConfirmar: [] }, { ...guardado, gastos: [] });
 
     if (await escribirDocumento(siguiente, doc?.version ?? null)) return leerEstado();
   }

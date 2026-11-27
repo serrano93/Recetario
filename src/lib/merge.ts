@@ -122,6 +122,13 @@ export function merge(local: AppData, remoto: AppData): AppData {
   const ganaRemoto = remoto.updatedAt >= local.updatedAt;
   const reciente = ganaRemoto ? remoto : local;
 
+  const gastos = mezclarLista(local.gastos ?? [], remoto.gastos ?? [], mapa);
+  // Un pendiente deja de serlo en cuanto esta entre los gastos o se ha borrado.
+  const confirmados = new Set(gastos.map((g) => g.id));
+  const porConfirmar = mezclarLista(local.porConfirmar ?? [], remoto.porConfirmar ?? [], mapa).filter(
+    (g) => !confirmados.has(g.id),
+  );
+
   return {
     version: 1,
     people: reciente.people,
@@ -129,7 +136,8 @@ export function merge(local: AppData, remoto: AppData): AppData {
     plan: mezclarLista(local.plan, remoto.plan, mapa),
     events: mezclarLista(local.events, remoto.events, mapa),
     compra: mezclarLista(local.compra, remoto.compra, mapa),
-    gastos: mezclarLista(local.gastos ?? [], remoto.gastos ?? [], mapa),
+    gastos,
+    porConfirmar,
     deleted: lapidas,
     // Sin esto los ajustes de Google se perdian en CADA fusion, que es en cada
     // carga y cada vez que el otro movil tocaba algo.

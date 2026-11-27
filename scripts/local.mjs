@@ -23,7 +23,9 @@ for (const nombre of ['javier', 'andrea']) {
   await pg.query('insert into usuarios (nombre, clave) values ($1, $2)', [nombre, cifrarClave('prueba-local')]);
 }
 
-const RUTAS = ['login', 'datos', 'ping'];
+process.env.GASTOS_TOKEN ??= 'token-solo-para-pruebas-locales';
+
+const RUTAS = ['login', 'datos', 'gastos', 'ping'];
 
 vite.middlewares.stack.unshift({
   route: '',
