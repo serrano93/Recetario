@@ -1162,3 +1162,157 @@ select {
 .seccion .shop-item:first-of-type {
   border-top: 1px solid var(--border);
 }
+
+/* --- Gastos -------------------------------------------------------- */
+
+/* Hueco para que el boton fijo no tape el final de la lista. */
+.view-gastos {
+  padding-bottom: 84px;
+}
+
+.balance {
+  padding: 18px 16px;
+  text-align: center;
+}
+
+.balance-cifra {
+  font-family: var(--font-display);
+  font-size: 2.2rem;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  margin: 2px 0 12px;
+}
+
+/* En paz no hay cifra grande, solo la frase. */
+.balance-cifra:first-child {
+  font-size: 1.5rem;
+  margin: 0;
+}
+
+.aportes {
+  justify-content: center;
+  gap: 6px;
+  margin-top: 12px;
+}
+
+.gasto {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  border-width: 0 0 1px;
+  background: none;
+  text-align: left;
+}
+
+.gasto:last-child {
+  border-bottom-width: 0;
+}
+
+.gasto .grow {
+  display: flex;
+  flex-direction: column;
+}
+
+.gasto-concepto {
+  font-weight: 600;
+  font-size: 0.92rem;
+  overflow-wrap: anywhere;
+}
+
+.gasto-importe {
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.mes {
+  border: 0;
+  background: none;
+  padding: 6px 0;
+  width: 100%;
+  cursor: pointer;
+}
+
+.apuntar {
+  position: fixed;
+  left: 0;
+  right: 0;
+  bottom: calc(var(--nav-h) + env(safe-area-inset-bottom, 0px));
+  z-index: 25;
+  max-width: 900px;
+  margin: 0 auto;
+  padding: 10px 16px;
+}
+
+.apuntar .btn {
+  padding: 13px;
+  font-size: 0.98rem;
+  box-shadow: var(--shadow);
+}
+
+.importe {
+  width: 100%;
+  border: 0;
+  background: none;
+  outline: none;
+  text-align: center;
+  font-family: var(--font-display);
+  font-size: 2.6rem;
+  font-weight: 700;
+}
+
+.importe:focus-visible {
+  border-bottom: 2px solid var(--accent);
+}
+
+.opciones {
+  display: grid;
+  grid-auto-flow: column;
+  grid-auto-columns: 1fr;
+  gap: 6px;
+}
+
+.opciones .chip {
+  justify-content: center;
+  padding-block: 9px;
+}
+
+.efecto {
+  margin: 0;
+  min-height: 1.3em;
+  text-align: center;
+}
+
+/* --- Cocina -------------------------------------------------------- */
+
+.segmentos {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 4px;
+  margin: 12px 16px 0;
+  padding: 4px;
+  border-radius: 999px;
+  background: var(--surface-2);
+}
+
+.segmentos button {
+  border: 0;
+  border-radius: 999px;
+  background: none;
+  padding: 8px;
+  font-size: 0.86rem;
+  font-weight: 600;
+  color: var(--muted);
+}
+
+.segmentos button[aria-pressed='true'] {
+  background: var(--accent);
+  color: #fff;
+}
+
+
+/* Que el resalte de la ultima fila no se salga de las esquinas redondeadas. */
+.view-gastos .list {
+  overflow: hidden;
+}

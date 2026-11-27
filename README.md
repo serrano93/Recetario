@@ -3,21 +3,20 @@
 Web app de recetas, menús de la semana y lista de la compra para dos personas
 con horarios flexibles.
 
-- **Comidas** — el repertorio: todo lo que se puede comer o cenar, buscable por
-  nombre, etiqueta o ingrediente. Aquí se escriben y editan las recetas, y está
-  el **constructor** que calcula cantidades y calorías por ti.
-- **Semana** — calendario rodante de 7 días **desde hoy** (no de lunes a
-  domingo). Cada día tiene comida y cena, y cada hueco admite una comida
-  compartida o una distinta para cada uno.
-- **Compra** — se calcula sola a partir de lo planificado: suma cantidades,
-  las escala según cuánta gente coma y descuenta lo que ya hay en la despensa.
-  Va **agrupada por sección del súper**, en orden de recorrido, para no ir y
-  volver de la carnicería a la frutería.
-- **Datos** — copia todo el recetario con instrucciones para dárselo a una IA, y
-  pega su respuesta para fusionarla o reemplazarlo. Con copias de seguridad y
-  deshacer.
-- **Gastos** — las cuentas de la casa: quién pagó cada gasto, a quién se le
-  imputa, y el balance de quién debe a quién, con su botón para hacer cuentas.
+- **Gastos** (portada) — quién debe a quién, apuntar un gasto y el historial: lo
+  posterior a las últimas cuentas arriba y los meses anteriores plegados.
+- **Cocina**, con tres partes:
+  - **Semana** — calendario rodante de 7 días **desde hoy** (no de lunes a
+    domingo). Cada día tiene comida y cena, y cada hueco admite una comida
+    compartida o una distinta para cada uno.
+  - **Comidas** — el repertorio: todo lo que se puede comer o cenar, buscable por
+    nombre, etiqueta o ingrediente. Aquí se escriben y editan las recetas, y está
+    el **constructor** que calcula cantidades y calorías por ti.
+  - **Compra** — se calcula sola a partir de lo planificado: suma cantidades, las
+    escala según cuánta gente coma y descuenta lo que ya hay en la despensa. Va
+    **agrupada por sección del súper**, en orden de recorrido.
+- **Ajustes** — copiar el recetario para dárselo a una IA y pegar su respuesta,
+  copias de seguridad, despensa, Google Calendar y sesión.
 
 ## Gastos (las cuentas de la casa)
 
@@ -40,10 +39,10 @@ y está cubierta por tests (`gastos.test.ts`).
 **Hacer cuentas.** Cuando el balance no es cero, el botón apunta la liquidación:
 quien debe paga al otro el importe exacto y el balance vuelve a cero **sin
 borrar el historial** (la fila queda marcada como *liquidación* y se puede
-quitar si no hacía falta). Los gastos se sincronizan y fusionan como el resto de
+borrar si no hacía falta). Al tocar un gasto se edita o se borra. Los gastos se sincronizan y fusionan como el resto de
 la app: cada uno apunta los suyos y no se pisan.
 
-Los gastos **no se editan con una IA**: el documento que se copia en Datos no los
+Los gastos **no se editan con una IA**: el documento que se copia en Ajustes no los
 incluye, y reemplazar o reiniciar el recetario nunca los toca — viven solo en su
 pestaña y se vacían únicamente borrándolos allí.
 
@@ -102,7 +101,7 @@ un número a medias engaña más de lo que ayuda.
 
 ## Editar con una IA
 
-En **Datos → Copiar para la IA** se copia el JSON completo junto con las reglas
+En **Ajustes → Copiar para la IA** se copia el JSON completo junto con las reglas
 del formato. Pégalo en el chat que uses y pide lo que quieras:
 
 > planifícame la semana con recetas rápidas, que el jueves ceno fuera
@@ -393,7 +392,7 @@ api/
   alexa.ts        endpoint de la skill, con verificacion de firma
 scripts/
   verificar-secretos.mjs   que nada secreto acabe en dist/
-  views/          las cuatro pestañas
+  views/          Gastos, Cocina (semana, comidas, compra) y Ajustes
   components/     modales y piezas compartidas
 ```
 

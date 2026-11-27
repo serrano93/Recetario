@@ -1,13 +1,11 @@
 import { useEffect, useRef, useState } from 'react';
 import type { ReactNode } from 'react';
 import { StoreProvider, useStore } from './store.js';
-import { MealsView } from './views/MealsView.js';
-import { PlannerView } from './views/PlannerView.js';
-import { ShoppingView } from './views/ShoppingView.js';
+import { CocinaView } from './views/CocinaView.js';
 import { GastosView } from './views/GastosView.js';
 import { DataView } from './views/DataView.js';
 import { Login } from './components/Login.js';
-import { IconBook, IconCalendar, IconCart, IconChef, IconData, IconWallet } from './components/icons.js';
+import { IconChef, IconSettings, IconWallet } from './components/icons.js';
 import { sincronizarGoogle } from './lib/googleClient.js';
 
 /** No merece la pena sincronizar mas a menudo que esto al abrir la app. */
@@ -21,7 +19,7 @@ const MINUTOS_ENTRE_SYNC = 30;
  *
  * Devuelve las personas cuyo permiso ha caducado. Con la app de Google en
  * estado "Prueba" eso pasa cada 7 dias, asi que enterarse no puede depender de
- * que a alguien se le ocurra entrar en la pestana Datos.
+ * que a alguien se le ocurra entrar en la pestana Ajustes.
  */
 function useSyncAlAbrir(): string[] {
   const { data, usuario } = useStore();
@@ -45,14 +43,12 @@ function useSyncAlAbrir(): string[] {
   return caducados;
 }
 
-type Tab = 'disponibles' | 'semana' | 'compra' | 'gastos' | 'datos';
+type Tab = 'gastos' | 'cocina' | 'ajustes';
 
 const TABS: { id: Tab; label: string; title: string; icon: ReactNode }[] = [
-  { id: 'disponibles', label: 'Comidas', title: 'Qué podemos comer', icon: <IconBook /> },
-  { id: 'semana', label: 'Semana', title: 'Los próximos días', icon: <IconCalendar /> },
-  { id: 'compra', label: 'Compra', title: 'Lista de la compra', icon: <IconCart /> },
-  { id: 'gastos', label: 'Gastos', title: 'Las cuentas de la casa', icon: <IconWallet /> },
-  { id: 'datos', label: 'Datos', title: 'Datos y ajustes', icon: <IconData /> },
+  { id: 'gastos', label: 'Gastos', title: 'Gastos', icon: <IconWallet /> },
+  { id: 'cocina', label: 'Cocina', title: 'Cocina', icon: <IconChef /> },
+  { id: 'ajustes', label: 'Ajustes', title: 'Ajustes', icon: <IconSettings /> },
 ];
 
 function SyncBadge() {
@@ -80,7 +76,7 @@ function SyncBadge() {
 function Shell() {
   const { sync, data } = useStore();
   const caducados = useSyncAlAbrir();
-  const [tab, setTab] = useState<Tab>('semana');
+  const [tab, setTab] = useState<Tab>('gastos');
   const [saltarLogin, setSaltarLogin] = useState(false);
 
   if (sync === 'sin-sesion' && !saltarLogin) {
@@ -93,13 +89,13 @@ function Shell() {
     <div className="app">
       <header className="topbar">
         <span style={{ color: 'var(--accent)', display: 'flex' }}>
-          <IconChef size={20} />
+          {actual.icon}
         </span>
         <h1>{actual.title}</h1>
         <SyncBadge />
       </header>
 
-      {caducados.length > 0 && tab !== 'datos' && (
+      {caducados.length > 0 && tab !== 'ajustes' && (
         <div className="banner banner-error row" style={{ margin: '12px 16px 0', gap: 10 }}>
           <span className="grow">
             El permiso de Google de{' '}
@@ -108,18 +104,16 @@ function Shell() {
             </strong>{' '}
             ha caducado.
           </span>
-          <button className="btn btn-sm" onClick={() => setTab('datos')}>
+          <button className="btn btn-sm" onClick={() => setTab('ajustes')}>
             Reconectar
           </button>
         </div>
       )}
 
       <main>
-        {tab === 'disponibles' && <MealsView />}
-        {tab === 'semana' && <PlannerView />}
-        {tab === 'compra' && <ShoppingView />}
         {tab === 'gastos' && <GastosView />}
-        {tab === 'datos' && <DataView />}
+        {tab === 'cocina' && <CocinaView />}
+        {tab === 'ajustes' && <DataView />}
       </main>
 
       <nav className="nav" style={{ gridTemplateColumns: `repeat(${TABS.length}, 1fr)` }}>

@@ -130,7 +130,7 @@ export function ShoppingView() {
       {pendientes.length === 0 && (
         <div className="card">
           <p className="empty">
-            Nada que comprar. Planifica comidas en la pestaña Semana y la lista se llena sola.
+            Nada que comprar. Planifica comidas en Semana y la lista se llena sola.
           </p>
         </div>
       )}
@@ -198,7 +198,7 @@ export function ShoppingView() {
       )}
 
       <p className="tiny muted">
-        No salen sal, aceite ni especias. Puedes cambiar esa lista en la pestaña Datos.
+        No salen sal, aceite ni especias. Puedes cambiar esa lista en Ajustes.
       </p>
     </div>
   );

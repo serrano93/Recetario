@@ -20,6 +20,14 @@ export const IconBook = ({ size = 22 }: P) => (
   </svg>
 );
 
+export const IconSettings = ({ size = 22 }: P) => (
+  <svg {...base(size)} aria-hidden="true">
+    <path d="M4 7h9M17 7h3M4 17h3M11 17h9" />
+    <circle cx="15" cy="7" r="2" />
+    <circle cx="9" cy="17" r="2" />
+  </svg>
+);
+
 export const IconCalendar = ({ size = 22 }: P) => (
   <svg {...base(size)} aria-hidden="true">
     <rect x="3" y="4" width="18" height="17" rx="2" />
