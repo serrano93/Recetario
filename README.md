@@ -243,8 +243,11 @@ sincronización, Google Calendar y Alexa.
 
 El `rewrites` de `vercel.json` lleva una negación (`/((?!api/).*)`) a propósito:
 sin ella, el catch-all de la SPA se traga las rutas de API y `/api/loquesea`
-devuelve el `index.html` con un 200 tan tranquilo. `GET /api/ping` sirve para
-comprobar de un vistazo que eso sigue bien.
+devuelve el `index.html` con un 200 tan tranquilo.
+
+El plan Hobby admite como mucho 12 funciones: cada `.ts` de `api/` (fuera de
+`_lib/`) cuenta, y ahora mismo hay justo 12. Los tests quedan fuera con
+`.vercelignore`.
 
 Para el asistente de menús hace falta `DEEPSEEK_API_KEY` (de platform.deepseek.com)
 en las variables de Vercel. `npm run local` también sirve `/api/menu`; con

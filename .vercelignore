@@ -1,0 +1,2 @@
+# Los tests de api/ no se suben: Vercel contaria cada uno como una funcion (tope de 12 en Hobby).
+api/**/*.test.ts
