@@ -1,6 +1,5 @@
 import { useMemo, useState } from 'react';
 import { useStore } from '../store.js';
-import { buildAiPrompt } from '../lib/aiPrompt.js';
 import { parseJsonLoose, sanitize, sanitizePartial } from '../lib/validate.js';
 import { seedData } from '../lib/seed.js';
 import { describeSnapshot, listSnapshots, timeAgo, type Snapshot } from '../lib/snapshots.js';
@@ -8,9 +7,8 @@ import { IconCopy } from '../components/icons.js';
 import { GoogleSettings } from '../components/GoogleSettings.js';
 
 /**
- * Puente con cualquier IA: se copia todo el recetario (con instrucciones), se
- * edita en el chat que quieras y se pega de vuelta para sobrescribirlo.
- * Tambien vive aqui la configuracion: nombres, despensa y sesion.
+ * Ajustes: copia de seguridad (exportar y restaurar), nombres, despensa y
+ * sesion. Planificar con IA ya no pasa por aqui: lo hace el asistente de menus.
  */
 export function DataView() {
   const { data, replaceAll, mergeIn, update, usuario, signOut, sync, syncError } = useStore();
@@ -101,24 +99,17 @@ export function DataView() {
 
   return (
     <div className="view">
-      <div className="section-title">Editar con una IA</div>
+      <div className="section-title">
+        <h2>Copia de seguridad</h2>
+      </div>
       <div className="card" style={{ padding: 14 }}>
         <p className="small muted" style={{ marginTop: 0 }}>
-          Copia el recetario con las instrucciones y pégalo en el chat que uses. Dentro verás un
-          hueco marcado <strong>ESCRIBE AQUÍ LO QUE QUIERES</strong>: ahí pones tu petición
-          ("planifícame la semana con recetas rápidas", "añade estas recetas"). Luego pega aquí su
-          respuesta.
-        </p>
-        <p className="small muted" style={{ marginTop: 0 }}>
-          Si te contesta con un menú en texto en vez de JSON, dile{' '}
-          <em>"devuélvemelo solo como bloque JSON"</em> y lo reintenta.
+          Guarda todo el recetario como JSON, o restáuralo pegando una copia más abajo. Los gastos
+          van aparte: viven en su pestaña y no entran aquí.
         </p>
         <div className="row row-wrap">
-          <button className="btn btn-primary" onClick={() => copiar(buildAiPrompt(data), 'prompt')}>
-            <IconCopy /> {copiado === 'prompt' ? 'Copiado' : 'Copiar para la IA'}
-          </button>
           <button className="btn" onClick={() => copiar(json, 'json')}>
-            {copiado === 'json' ? 'Copiado' : 'Copiar solo el JSON'}
+            <IconCopy /> {copiado === 'json' ? 'Copiado' : 'Copiar JSON'}
           </button>
           <button className="btn" onClick={descargar}>
             Descargar
@@ -127,10 +118,10 @@ export function DataView() {
       </div>
 
       <div className="field">
-        <label>Pegar la respuesta</label>
+        <label>Restaurar desde una copia</label>
         <textarea
           className="textarea code"
-          placeholder="Pega aquí el JSON que te devuelva la IA..."
+          placeholder="Pega aquí el JSON de una copia..."
           value={pegado}
           onChange={(e) => setPegado(e.target.value)}
           spellCheck={false}

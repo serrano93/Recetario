@@ -8,6 +8,7 @@ import { InicioView } from './views/InicioView.js';
 import { PlanesView } from './views/PlanesView.js';
 import { Login } from './components/Login.js';
 import { Cabecera } from './components/Cabecera.js';
+import { MenuAsistente } from './components/MenuAsistente.js';
 import { IconHeart, IconHome, IconPot, IconWallet } from './components/icons.js';
 import { NavCtx } from './nav.js';
 import type { NavValue, Tab } from './nav.js';
@@ -64,6 +65,7 @@ function Shell() {
   const caducados = useSyncAlAbrir();
   const [vista, setVista] = useState<Vista>('inicio');
   const [saltarLogin, setSaltarLogin] = useState(false);
+  const [asistente, setAsistente] = useState(false);
 
   const nav = useMemo<NavValue>(
     () => ({
@@ -79,6 +81,7 @@ function Shell() {
         window.scrollTo({ top: 0 });
       },
       abrirAjustes: () => setVista('ajustes'),
+      abrirAsistente: () => setAsistente(true),
     }),
     [],
   );
@@ -131,6 +134,8 @@ function Shell() {
             </>
           )}
         </main>
+
+        {asistente && <MenuAsistente onClose={() => setAsistente(false)} />}
 
         <nav className="nav" aria-label="Navegación principal">
           {TABS.map((t) => (

@@ -8,6 +8,8 @@ export interface NavValue {
   irA: (tab: Tab, seccion?: SeccionCocina) => void;
   /** Ajustes ya no es una pestana: se abre desde los avatares. */
   abrirAjustes: () => void;
+  /** El asistente de menus (planificar la semana con IA). */
+  abrirAsistente: () => void;
 }
 
 export const NavCtx = createContext<NavValue | null>(null);

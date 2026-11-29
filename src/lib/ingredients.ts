@@ -138,8 +138,11 @@ export function buildShoppingList(data: AppData, dates: string[]): ShoppingLine[
     }
 
     // Si ese dia uno de los dos come fuera, no se compra su parte.
-    const comensales = entry.people.filter((p) => !fuera.has(p)).length;
-    if (comensales === 0) continue;
+    const quienes = entry.people.filter((p) => !fuera.has(p));
+    if (quienes.length === 0) continue;
+    // Se compra por raciones, no por personas: si a uno le toca racion y media
+    // (asistente de menus), son 2,5 raciones y no 2.
+    const comensales = quienes.reduce((t, p) => t + (entry.raciones?.[p] ?? 1), 0);
 
     // Cocinando la tanda entera se compra la receta completa: media olla de
     // lentejas no existe, se hace la olla y sobra a proposito.

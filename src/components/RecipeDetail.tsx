@@ -51,7 +51,10 @@ export function RecipeDetail({
   // en la receta. Por debajo de dos tercios reconocidos el numero enganaria mas
   // de lo que ayuda, asi que no se ensena.
   const nutricion = macrosDeReceta(recipe);
-  const macros = nutricion.cobertura >= 0.66 ? redondearAporte(nutricion.porRacion) : null;
+  // Si el catalogo no reconoce los ingredientes se usa la estimacion de la IA,
+  // pero sin el aviso de "sin contar": es un numero de la receta entera.
+  const delCatalogo = nutricion.cobertura >= 0.66;
+  const macros = delCatalogo ? redondearAporte(nutricion.porRacion) : (recipe.nutricionIA ?? null);
 
   return (
     <Sheet
@@ -123,9 +126,14 @@ export function RecipeDetail({
           <span>{macros.prot} g proteína</span>
           <span>{macros.hc} g hidratos</span>
           <span>{macros.grasa} g grasa</span>
-          {nutricion.sinDatos.length > 0 && (
+          {delCatalogo && nutricion.sinDatos.length > 0 && (
             <span className="tiny muted" style={{ width: '100%' }}>
               Sin contar {nutricion.sinDatos.join(', ')}.
+            </span>
+          )}
+          {!delCatalogo && (
+            <span className="tiny muted" style={{ width: '100%' }}>
+              Estimado por la IA.
             </span>
           )}
         </div>

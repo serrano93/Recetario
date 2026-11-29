@@ -3,6 +3,7 @@ import type { PointerEvent as ReactPointerEvent } from 'react';
 import type { PlanEntry, PlanEvent, Slot } from '../types.js';
 import { SLOTS } from '../types.js';
 import { useStore } from '../store.js';
+import { useNav } from '../nav.js';
 import { dayName, dayNumber, friendlyDate, monthName, rangeFrom, today } from '../lib/dates.js';
 import {
   blockedIn,
@@ -17,7 +18,7 @@ import {
 import { conLapidas, sellar } from '../lib/merge.js';
 import { MealSheet } from '../components/MealSheet.js';
 import { EventSheet } from '../components/EventSheet.js';
-import { IconCheck, IconGrip, IconPlane, IconPlus, IconTrash } from '../components/icons.js';
+import { IconCheck, IconGrip, IconPlane, IconPlus, IconSparkle, IconTrash } from '../components/icons.js';
 
 type MealTarget =
   | { mode: 'new'; date: string; slot: Slot; people: string[] }
@@ -32,6 +33,7 @@ type DragState = { id: string; x: number; y: number } | null;
  */
 export function PlannerView() {
   const { data, update } = useStore();
+  const { abrirAsistente } = useNav();
   const [dias, setDias] = useState(7);
   const [meal, setMeal] = useState<MealTarget | null>(null);
   const [evento, setEvento] = useState<{ ev?: PlanEvent; from: string } | null>(null);
@@ -182,6 +184,10 @@ export function PlannerView() {
 
   return (
     <div className="view">
+      <button type="button" className="btn btn-primary btn-lg btn-block" onClick={abrirAsistente}>
+        <IconSparkle size={20} /> Planificar menú con IA
+      </button>
+
       <div className="section-title">
         <span>Próximos {dias} días</span>
         <button className="btn btn-ghost btn-sm" onClick={() => setEvento({ from: hoy })}>

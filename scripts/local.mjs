@@ -25,7 +25,7 @@ for (const nombre of ['javier', 'andrea']) {
 
 process.env.GASTOS_TOKEN ??= 'token-solo-para-pruebas-locales';
 
-const RUTAS = ['login', 'datos', 'gastos', 'ping'];
+const RUTAS = ['login', 'datos', 'gastos', 'ping', 'menu'];
 
 vite.middlewares.stack.unshift({
   route: '',

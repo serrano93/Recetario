@@ -8,11 +8,21 @@
 
 export type PersonId = string;
 
+/** Lo que quiere comer una persona al dia. Los macros son gramos. */
+export interface Objetivo {
+  kcal: number;
+  prot?: number;
+  hc?: number;
+  grasa?: number;
+}
+
 export interface Person {
   id: PersonId;
   name: string;
   /** Color de acento para distinguir sus comidas en el calendario. */
   color: string;
+  /** Calorias y macros diarios. Los usa el asistente de menus para ajustar raciones. */
+  objetivos?: Objetivo;
 }
 
 /** Momento del dia en el que se come. */
@@ -47,6 +57,11 @@ export interface Recipe {
   /** Pasos en texto libre, una linea por paso. */
   steps: string;
   notes?: string;
+  /**
+   * Calorias y macros por racion que estimo la IA al crearla. Solo se usa si el
+   * catalogo de alimentos no reconoce los ingredientes (ver `macrosDeReceta`).
+   */
+  nutricionIA?: { kcal: number; prot: number; hc: number; grasa: number };
   /** Slots para los que encaja la receta. Vacio = vale para todo. */
   fits: Slot[];
   /** Marcada como favorita, sale primero en el listado. */
@@ -79,6 +94,12 @@ export interface PlanEntry {
   recipeId?: string;
   /** Texto libre cuando no hay receta: "sobras", "pizza congelada". */
   text?: string;
+  /**
+   * Cuanto come cada uno respecto a una racion base (1 = una racion). Falta =
+   * 1 para todos. Lo rellena el asistente de menus segun los objetivos de cada
+   * persona, y la lista de la compra suma las raciones, no las personas.
+   */
+  raciones?: Record<PersonId, number>;
   /** Ya cocinado/comido: se tacha y deja de contar para la compra. */
   done?: boolean;
   /**

@@ -5,6 +5,7 @@ import type {
   Gasto,
   Ingredient,
   ManualItem,
+  Objetivo,
   Person,
   PersonId,
   PlanEntry,
@@ -108,6 +109,24 @@ function parseRatings(v: unknown, peopleIds: Set<string>): Record<string, number
   return Object.keys(out).length > 0 ? out : undefined;
 }
 
+/** Un numero positivo y razonable, o nada. */
+function positivo(v: unknown, max: number): number | undefined {
+  const n = asNumber(v);
+  return n !== undefined && n > 0 && n <= max ? Math.round(n) : undefined;
+}
+
+function parseObjetivos(v: unknown): Objetivo | undefined {
+  if (!isRecord(v)) return undefined;
+  const kcal = positivo(v.kcal, 8000);
+  if (!kcal) return undefined;
+  return {
+    kcal,
+    prot: positivo(v.prot, 600),
+    hc: positivo(v.hc, 1000),
+    grasa: positivo(v.grasa, 500),
+  };
+}
+
 function parsePerson(v: unknown, i: number): Person | null {
   if (!isRecord(v)) return null;
   const name = asString(v.name ?? v.nombre).trim();
@@ -116,10 +135,35 @@ function parsePerson(v: unknown, i: number): Person | null {
     id: asString(v.id).trim() || newId('p'),
     name,
     color: asString(v.color).trim() || (i === 0 ? '#3a4425' : '#b4532f'),
+    objetivos: parseObjetivos(v.objetivos),
   };
 }
 
-function parseRecipe(v: unknown, peopleIds: Set<string>): Recipe | null {
+/** Raciones por persona: de un cuarto de racion a tres, en pasos de 0,25. */
+function parseRaciones(v: unknown, peopleIds: Set<string>): Record<string, number> | undefined {
+  if (!isRecord(v)) return undefined;
+  const out: Record<string, number> = {};
+  for (const [id, valor] of Object.entries(v)) {
+    if (!peopleIds.has(id)) continue;
+    const n = asNumber(valor);
+    if (n === undefined || n <= 0) continue;
+    out[id] = Math.min(3, Math.max(0.25, Math.round(n * 4) / 4));
+  }
+  return Object.keys(out).length > 0 ? out : undefined;
+}
+
+function parseNutricionIA(v: unknown): Recipe['nutricionIA'] {
+  if (!isRecord(v)) return undefined;
+  const kcal = positivo(v.kcal, 5000);
+  if (!kcal) return undefined;
+  const g = (x: unknown) => {
+    const n = asNumber(x);
+    return n !== undefined && n >= 0 && n <= 1000 ? Math.round(n) : 0;
+  };
+  return { kcal, prot: g(v.prot), hc: g(v.hc), grasa: g(v.grasa) };
+}
+
+export function parseRecipe(v: unknown, peopleIds: Set<string>): Recipe | null {
   if (!isRecord(v)) return null;
   const name = asString(v.name ?? v.nombre).trim();
   if (!name) return null;
@@ -136,6 +180,7 @@ function parseRecipe(v: unknown, peopleIds: Set<string>): Recipe | null {
       .filter((x): x is Ingredient => x !== null),
     steps: asString(v.steps ?? v.pasos),
     notes: asString(v.notes ?? v.notas) || undefined,
+    nutricionIA: parseNutricionIA(v.nutricionIA ?? v.nutricion),
     fits: asSlots(v.fits ?? v.encaja),
     favorite: v.favorite === true || v.favorita === true ? true : undefined,
     ratings: parseRatings(v.ratings ?? v.valoraciones, peopleIds),
@@ -143,7 +188,7 @@ function parseRecipe(v: unknown, peopleIds: Set<string>): Recipe | null {
   };
 }
 
-function parseEntry(v: unknown, peopleIds: Set<string>): PlanEntry | null {
+export function parseEntry(v: unknown, peopleIds: Set<string>): PlanEntry | null {
   if (!isRecord(v)) return null;
   const date = asString(v.date ?? v.fecha).trim();
   if (!ISO_RE.test(date)) return null;
@@ -162,6 +207,7 @@ function parseEntry(v: unknown, peopleIds: Set<string>): PlanEntry | null {
     people: people.length ? people : [...peopleIds],
     recipeId,
     text,
+    raciones: parseRaciones(v.raciones, peopleIds),
     done: v.done === true || v.hecho === true ? true : undefined,
     batch: v.batch === true || v.tanda === true ? true : undefined,
     leftoverOf: asString(v.leftoverOf ?? v.sobrasDe).trim() || undefined,

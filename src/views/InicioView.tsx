@@ -22,7 +22,7 @@ const MAYUS = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
  */
 export function InicioView() {
   const { data, usuario } = useStore();
-  const { irA } = useNav();
+  const { irA, abrirAsistente } = useNav();
   const guardarGasto = useGuardarGasto();
   const [apuntando, setApuntando] = useState(false);
 
@@ -98,13 +98,13 @@ export function InicioView() {
             </span>
           </button>
         ) : (
-          <button type="button" className="hero" onClick={() => irA('cocina', 'semana')}>
+          <button type="button" className="hero" onClick={abrirAsistente}>
             <span className="hero-circulo hero-circulo-grande" aria-hidden="true" />
             <span className="hero-circulo hero-circulo-pequeno" aria-hidden="true" />
             <span className="hero-etiqueta">Sin menú</span>
             <span className="hero-titulo">¿Qué comemos esta semana?</span>
             <span className="hero-chips">
-              <span className="hero-chip hero-chip-claro">Planificar</span>
+              <span className="hero-chip hero-chip-claro">Planificar con IA</span>
             </span>
           </button>
         )}
