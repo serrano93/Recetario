@@ -103,6 +103,22 @@ describe('sincronizar', () => {
     expect(resumenGastos(estado.data!.gastos!, ['javi', 'andrea'])).toEqual(resumenGastos(gastos, ['javi', 'andrea']));
   });
 
+  it('un gasto recuerda a que plan pertenece, y los planes viajan en el documento', async () => {
+    await sincronizar({
+      data: movil({
+        gastos: [gasto('hotel', { proyecto: 'viaje-lisboa' }), gasto('super')],
+        proyectos: [{ id: 'viaje-lisboa', tipo: 'viaje', titulo: 'Lisboa', estado: 'en-marcha', color: 'terracota' }],
+        piezas: [{ id: 'z1', proyectoId: 'viaje-lisboa', tipo: 'parada', titulo: 'Alfama' }],
+      }),
+      base: null,
+    });
+    const { data } = await leerEstado();
+    expect(data!.gastos!.find((g) => g.id === 'hotel')?.proyecto).toBe('viaje-lisboa');
+    expect(data!.gastos!.find((g) => g.id === 'super')?.proyecto).toBeUndefined();
+    expect(data!.proyectos).toHaveLength(1);
+    expect(data!.piezas?.[0].titulo).toBe('Alfama');
+  });
+
   it('guardar desde Alexa o Google no toca los gastos', async () => {
     const v1 = await sincronizar({ data: movil({ gastos: [gasto('a')] }), base: null });
     await guardarRecetario({ ...v1.data!, gastos: [] });

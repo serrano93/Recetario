@@ -18,6 +18,9 @@
   "functions": {
     "api/menu.ts": {
       "maxDuration": 60
+    },
+    "api/enlace.ts": {
+      "maxDuration": 15
     }
   }
 }

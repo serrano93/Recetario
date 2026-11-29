@@ -136,6 +136,8 @@ export function merge(local: AppData, remoto: AppData): AppData {
     plan: mezclarLista(local.plan, remoto.plan, mapa),
     events: mezclarLista(local.events, remoto.events, mapa),
     compra: mezclarLista(local.compra, remoto.compra, mapa),
+    proyectos: mezclarLista(local.proyectos ?? [], remoto.proyectos ?? [], mapa),
+    piezas: mezclarLista(local.piezas ?? [], remoto.piezas ?? [], mapa),
     gastos,
     porConfirmar,
     deleted: lapidas,

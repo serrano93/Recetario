@@ -198,6 +198,8 @@ export function StoreProvider({ children }: { children: ReactNode }) {
         recipes: (parcial.recipes ?? []).map((r) => ({ ...r, updatedAt: ahora })),
         plan: (parcial.plan ?? []).map((e) => ({ ...e, updatedAt: ahora })),
         events: (parcial.events ?? []).map((e) => ({ ...e, updatedAt: ahora })),
+        proyectos: (parcial.proyectos ?? []).map((e) => ({ ...e, updatedAt: ahora })),
+        piezas: (parcial.piezas ?? []).map((e) => ({ ...e, updatedAt: ahora })),
         compra: (parcial.compra ?? []).map((c) => ({ ...c, updatedAt: ahora })),
         updatedAt: ahora,
       };

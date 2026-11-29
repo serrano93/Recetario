@@ -1,4 +1,4 @@
-import { CURRENT_VERSION, SLOTS } from '../types.js';
+import { COLORES_PROYECTO, CURRENT_VERSION, SLOTS, TIPOS_PROYECTO } from '../types.js';
 import type {
   AjustesGoogle,
   AppData,
@@ -6,6 +6,8 @@ import type {
   Ingredient,
   ManualItem,
   Objetivo,
+  Pieza,
+  Proyecto,
   Person,
   PersonId,
   PlanEntry,
@@ -13,6 +15,9 @@ import type {
   Recipe,
   Slot,
   Tombstone,
+  EstadoCompra,
+  EstadoProyecto,
+  TipoPieza,
 } from '../types.js';
 import { DESPENSA_POR_DEFECTO } from './ingredients.js';
 import { today } from './dates.js';
@@ -324,6 +329,95 @@ function parseGasto(v: unknown, peopleIds: Set<string>): Gasto | null {
     pagadoPor: esConjunta ? 'conjunta' : (pagadoPor as PersonId),
     imputadoA,
     ajuste: v.ajuste === true || v.liquidacion === true ? true : undefined,
+    proyecto: corto(v.proyecto, 80),
+    updatedAt: asString(v.updatedAt) || undefined,
+  };
+}
+
+/* --- Planes --------------------------------------------------------------- */
+
+const ESTADOS_PROYECTO: EstadoProyecto[] = ['idea', 'en-marcha', 'hecho'];
+const TIPOS_PIEZA: TipoPieza[] = [
+  'tarea', 'parada', 'reserva', 'compra', 'idea', 'aportacion', 'medida', 'foto', 'enlace',
+];
+const ESTADOS_COMPRA: EstadoCompra[] = ['idea', 'elegido', 'pedido', 'en-casa'];
+
+/** Solo se admiten enlaces http(s): lo demas (javascript:, data:) no se guarda. */
+function asUrl(v: unknown): string | undefined {
+  const s = asString(v).trim();
+  if (!s || s.length > 2000) return undefined;
+  try {
+    const u = new URL(s);
+    return u.protocol === 'http:' || u.protocol === 'https:' ? u.toString() : undefined;
+  } catch {
+    return undefined;
+  }
+}
+
+/** Euros no negativos con dos decimales. */
+function asEuros(v: unknown): number | undefined {
+  const n = asNumber(v);
+  return n !== undefined && n >= 0 && n < 10_000_000 ? Math.round(n * 100) / 100 : undefined;
+}
+
+const corto = (v: unknown, max: number): string | undefined => asString(v).trim().slice(0, max) || undefined;
+
+export function parseProyecto(v: unknown): Proyecto | null {
+  if (!isRecord(v)) return null;
+  const titulo = corto(v.titulo ?? v.title ?? v.nombre, 120);
+  if (!titulo) return null;
+  const tipo = TIPOS_PROYECTO.find((t) => t === v.tipo) ?? 'libre';
+  const estado = ESTADOS_PROYECTO.find((e) => e === v.estado) ?? 'idea';
+  const color = COLORES_PROYECTO.find((c) => c === v.color) ?? 'oliva';
+  const desde = ISO_RE.test(asString(v.desde)) ? asString(v.desde) : undefined;
+  const hasta = ISO_RE.test(asString(v.hasta)) ? asString(v.hasta) : undefined;
+  return {
+    id: asString(v.id).trim() || newId('pr'),
+    tipo,
+    titulo,
+    estado,
+    color,
+    desde,
+    hasta: desde && hasta && hasta < desde ? desde : hasta,
+    presupuesto: asEuros(v.presupuesto),
+    objetivoAhorro: asEuros(v.objetivoAhorro),
+    portada: asUrl(v.portada),
+    notas: corto(v.notas, 4000),
+    eventoId: corto(v.eventoId, 80),
+    updatedAt: asString(v.updatedAt) || undefined,
+  };
+}
+
+export function parsePieza(v: unknown, peopleIds: Set<string>): Pieza | null {
+  if (!isRecord(v)) return null;
+  const proyectoId = asString(v.proyectoId).trim();
+  const titulo = corto(v.titulo ?? v.title ?? v.nombre, 160);
+  if (!proyectoId || !titulo) return null;
+  const tipo = TIPOS_PIEZA.find((t) => t === v.tipo);
+  if (!tipo) return null;
+  const nivel = asNumber(v.nivel);
+  const orden = asNumber(v.orden);
+  const quien = asString(v.quien).trim();
+  const hora = asString(v.hora).trim();
+  return {
+    id: asString(v.id).trim() || newId('pz'),
+    proyectoId,
+    tipo,
+    titulo,
+    hecho: v.hecho === true ? true : undefined,
+    notas: corto(v.notas, 4000),
+    fecha: ISO_RE.test(asString(v.fecha)) ? asString(v.fecha) : undefined,
+    hora: /^\d{2}:\d{2}$/.test(hora) ? hora : undefined,
+    lugar: corto(v.lugar, 160),
+    url: asUrl(v.url),
+    imagen: asUrl(v.imagen),
+    precio: asEuros(v.precio),
+    estado: ESTADOS_COMPRA.find((e) => e === v.estado),
+    zona: corto(v.zona, 60),
+    quien: quien === 'compartido' || peopleIds.has(quien) ? quien : undefined,
+    nivel: nivel !== undefined && nivel >= 1 && nivel <= 3 ? Math.round(nivel) : undefined,
+    valoraciones: parseRatings(v.valoraciones, peopleIds),
+    orden: orden !== undefined && Number.isFinite(orden) ? orden : undefined,
     updatedAt: asString(v.updatedAt) || undefined,
   };
 }
@@ -388,6 +482,15 @@ export function sanitize(input: unknown): ValidationResult {
     .map(parseManual)
     .filter((x): x is ManualItem => x !== null);
 
+  const proyectos = asArray(raw.proyectos)
+    .map(parseProyecto)
+    .filter((x): x is Proyecto => x !== null);
+  const idsProyecto = new Set(proyectos.map((p) => p.id));
+  // Una pieza sin plan no se puede ver en ningun sitio: no tiene sentido guardarla.
+  const piezas = asArray(raw.piezas)
+    .map((v) => parsePieza(v, peopleIds))
+    .filter((x): x is Pieza => x !== null && idsProyecto.has(x.proyectoId));
+
   const gastosRaw = asArray(raw.gastos);
   const gastos = gastosRaw.map((v) => parseGasto(v, peopleIds)).filter((x): x is Gasto => x !== null);
   if (gastos.length < gastosRaw.length) {
@@ -406,6 +509,8 @@ export function sanitize(input: unknown): ValidationResult {
       plan,
       events,
       compra,
+      proyectos,
+      piezas,
       gastos,
       porConfirmar: asArray(raw.porConfirmar)
         .map((v) => parseGasto(v, peopleIds))
@@ -472,6 +577,24 @@ export function sanitizePartial(
       .filter((x): x is PlanEvent => x !== null);
     patch.events = events;
     counts.planes = events.length;
+  }
+
+  const proyectosRaw = input.proyectos;
+  if (proyectosRaw !== undefined) {
+    const proyectos = asArray(proyectosRaw)
+      .map(parseProyecto)
+      .filter((x): x is Proyecto => x !== null);
+    patch.proyectos = proyectos;
+    counts.planes_nuevos = proyectos.length;
+  }
+
+  const piezasRaw = input.piezas;
+  if (piezasRaw !== undefined) {
+    const piezas = asArray(piezasRaw)
+      .map((v) => parsePieza(v, peopleIds))
+      .filter((x): x is Pieza => x !== null);
+    patch.piezas = piezas;
+    counts.piezas = piezas.length;
   }
 
   const compraRaw = input.compra ?? input.shopping;

@@ -33,6 +33,10 @@ create table if not exists gastos (
   borrado     text
 );
 
+-- Plan al que pertenece un gasto (un viaje, la reforma...). Se anadio despues:
+-- el alter permite repetir bd:preparar sobre una base que ya existia.
+alter table gastos add column if not exists proyecto text;
+
 create table if not exists usuarios (
   nombre          text primary key,
   clave           text    not null,
