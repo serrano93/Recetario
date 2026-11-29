@@ -12,6 +12,7 @@ import {
   gastadoEn,
   ordenarProyectos,
   progresoAhorro,
+  proximoPlan,
   resumenProyecto,
   sortear,
 } from './planes.js';
@@ -227,9 +228,9 @@ describe('agenda', () => {
     ],
   });
 
-  it('junta viaje, paradas y planes sueltos, sin duplicar el viaje', () => {
+  it('junta viaje, paradas y planes sueltos, sin duplicar el viaje; lo que no tiene hora va primero', () => {
     const titulos = agendaDelDia(data, '2026-12-05').map((i) => i.titulo);
-    expect(titulos).toEqual(['Torre de Belém', 'Cena', 'Cena con Marta', 'Lisboa']);
+    expect(titulos).toEqual(['Cena', 'Cena con Marta', 'Lisboa', 'Torre de Belém']);
   });
 
   it('lo hecho y lo de otros dias no sale', () => {
@@ -261,5 +262,21 @@ describe('sortear', () => {
     expect(sortear(ideas, { lugar: 'casa' })?.titulo).toBe('Peli');
     expect(sortear(ideas, { categoria: 'Escapada' })).toBeNull();
     expect(sortear([])).toBeNull();
+  });
+});
+
+describe('proximoPlan', () => {
+  it('es lo primero que aparece en la agenda a partir de hoy', () => {
+    const data = base({
+      events: [{ id: 'e', title: 'Cena con Marta', people: [], from: '2026-12-09', to: '2026-12-09', blocks: [] }],
+      proyectos: [proyecto({ id: 'p2', tipo: 'citas', color: 'arcilla' })],
+      piezas: [pieza({ id: 'x', proyectoId: 'p2', tipo: 'idea', titulo: 'Cine', fecha: '2026-12-05' })],
+    });
+    expect(proximoPlan(data, '2026-12-01')).toMatchObject({ fecha: '2026-12-05', item: { titulo: 'Cine' } });
+    expect(proximoPlan(data, '2026-12-06')).toMatchObject({ fecha: '2026-12-09' });
+  });
+
+  it('sin nada por delante, null', () => {
+    expect(proximoPlan(base(), '2026-12-01')).toBeNull();
   });
 });

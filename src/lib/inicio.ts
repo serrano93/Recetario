@@ -1,4 +1,4 @@
-import type { AppData, PlanEntry, PlanEvent, Slot } from '../types.js';
+import type { AppData, PlanEntry, Slot } from '../types.js';
 import { addDays, today } from './dates.js';
 
 /**
@@ -39,13 +39,6 @@ export function etiquetaComida(entry: PlanEntry, hoy: string, nombreDia: (iso: s
         ? 'de mañana'
         : `del ${nombreDia(entry.date)}`;
   return `${entry.slot === 'cena' ? 'Cena' : 'Comida'} ${cuando}`;
-}
-
-/** Siguiente plan libre (viaje, cena fuera...) que no haya terminado. */
-export function proximoEvento(data: AppData, hoy = today()): PlanEvent | null {
-  const futuros = data.events.filter((e) => e.to >= hoy);
-  futuros.sort((a, b) => a.from.localeCompare(b.from));
-  return futuros[0] ?? null;
 }
 
 /** Dias que faltan para una fecha (0 = hoy, negativo = ya empezo). */

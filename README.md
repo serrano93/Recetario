@@ -107,6 +107,41 @@ un número del catálogo se corrigen todas las recetas a la vez. Cuando no se
 reconocen al menos dos tercios de los ingredientes, la ficha no enseña macros:
 un número a medias engaña más de lo que ayuda.
 
+## Planes (viajes, casa, citas y metas)
+
+La cuarta pestaña. Arriba, una tira con la semana (un punto en los días con algo)
+y la agenda del día elegido; debajo, una tarjeta por plan. Cada plan es de un tipo
+y trae sus propias herramientas:
+
+- **Viaje**: fechas (con cuenta atrás), itinerario por días con enlace a Maps,
+  maleta con lista básica, reservas con código y enlace, y presupuesto frente a lo
+  gastado de verdad. **Al poner fechas se crea un plan que bloquea comida y cena**,
+  así el planificador no pide cocinar y la lista de la compra no cuenta esos días.
+- **Casa y decoración**: qué comprar (foto, precio, tienda y estado: idea →
+  elegido → pedido → en casa), total previsto y ya en casa, medidas y presupuesto.
+- **Citas y planes**: banco de ideas con categoría, precio y dónde; **sorteo** con
+  filtros; al marcar una como hecha pasa a **recuerdo** con fecha, foto y la nota
+  de cada uno.
+- **Meta de ahorro**: objetivo y fecha límite, aportaciones, progreso y cuánto
+  ahorrar al mes para llegar a tiempo, más hitos.
+- **Otro**: tareas y presupuesto.
+
+Todos llevan un **tablero de inspiración** con fotos y enlaces. Un enlace pegado
+se completa solo (título, foto y precio) leyendo sus etiquetas Open Graph
+(`api/enlace.ts`, con protección contra SSRF: solo http(s), puertos 80/443, sin
+IPs privadas, comprobadas en la propia conexión). Las fotos se reducen en el móvil
+(1600 px, WebP) y se suben a **Vercel Blob** (`api/subir.ts`): hay que crear un Blob
+store en Vercel (Storage) y conectarlo al proyecto para que exista
+`BLOB_READ_WRITE_TOKEN`; sin él los enlaces funcionan y las fotos avisan de que falta.
+
+Un gasto puede apuntarse a un plan (selector en «Apuntar gasto»), y el plan suma lo
+que se ha gastado de verdad. Hace falta la columna `gastos.proyecto`: se añade sola
+al primer uso, y `npm run bd:preparar` también la crea.
+
+En el documento, los planes son `proyectos` y lo que contienen son `piezas`
+(una fila por parada, compra, idea…), para que lo que añade cada uno al mismo plan
+se fusione sin pisarse.
+
 ## Planificar el menú con IA
 
 En **Cocina → Semana → Planificar menú con IA** (o desde la portada, si no hay
@@ -402,6 +437,8 @@ src/
     validate.ts     saneado de JSON de fuera; nunca lanza
     menuIA.ts       asistente de menús: mensajes, lectura de la respuesta y raciones
     menuCliente.ts  llamadas a /api/menu y reparto en paralelo
+    planes.ts       agenda, ahorro, sorteo y viaje → plan que bloquea comidas
+    imagen.ts       reducir y subir fotos, vista previa de enlaces
     servidor.ts     acceso y llamadas a api/
     sincronizador.ts reglas de la sincronización (+ tests)
     merge.ts        fusión sin perder lo que hizo el otro (+ merge.test.ts)

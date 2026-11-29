@@ -9,7 +9,8 @@ import { buildShoppingList } from '../lib/ingredients.js';
 import { formatearEuros, resumenGastos } from '../lib/gastos.js';
 import { personaDe } from '../lib/historial.js';
 import { useGuardarGasto } from '../lib/gastosStore.js';
-import { diasHasta, etiquetaComida, proximasComidas, proximoEvento } from '../lib/inicio.js';
+import { diasHasta, etiquetaComida, proximasComidas } from '../lib/inicio.js';
+import { proximoPlan } from '../lib/planes.js';
 
 /** Bloques de color que hacen de "foto" en las tarjetas de la semana. */
 const BLOQUES = ['var(--arcilla)', 'var(--salvia)', 'var(--ink)'] as const;
@@ -33,7 +34,7 @@ export function InicioView() {
   const proximas = useMemo(() => proximasComidas(data, hoy), [data, hoy]);
   const [siguiente, ...resto] = proximas;
   const semana = resto.filter((e) => e.date <= addDays(hoy, 7)).slice(0, 8);
-  const evento = proximoEvento(data, hoy);
+  const proximo = useMemo(() => proximoPlan(data, hoy), [data, hoy]);
 
   const ids = data.people.map((p) => p.id);
   const { deuda } = resumenGastos(data.gastos ?? [], ids);
@@ -145,21 +146,21 @@ export function InicioView() {
           </section>
         )}
 
-        {evento && (
+        {proximo && (
           <button type="button" className="card proximo" onClick={() => irA('planes')}>
             <span className="proximo-fecha">
-              <span>{dayName(evento.from, true).toUpperCase()}</span>
-              <strong>{dayNumber(evento.from)}</strong>
+              <span>{dayName(proximo.fecha, true).toUpperCase()}</span>
+              <strong>{dayNumber(proximo.fecha)}</strong>
             </span>
             <span className="grow">
               <span className="eyebrow proximo-etiqueta">
-                {diasHasta(evento.from, hoy) > 1
-                  ? `Próximo plan · en ${diasHasta(evento.from, hoy)} días`
-                  : diasHasta(evento.from, hoy) === 1
+                {diasHasta(proximo.fecha, hoy) > 1
+                  ? `Próximo plan · en ${diasHasta(proximo.fecha, hoy)} días`
+                  : diasHasta(proximo.fecha, hoy) === 1
                     ? 'Próximo plan · mañana'
-                    : 'Plan de ahora'}
+                    : 'Plan de hoy'}
               </span>
-              <span className="proximo-titulo">{evento.title}</span>
+              <span className="proximo-titulo">{proximo.item.titulo}</span>
             </span>
             <IconChevron />
           </button>
@@ -183,6 +184,7 @@ export function InicioView() {
         <GastoSheet
           personas={data.people}
           pagadorInicial={personaDe(usuario, data.people) ?? 'conjunta'}
+          proyectos={(data.proyectos ?? []).filter((p) => p.estado !== 'hecho')}
           onGuardar={(g) => {
             guardarGasto(g);
             setApuntando(false);

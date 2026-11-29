@@ -245,7 +245,8 @@ export function agendaDelDia(data: AppData, fecha: string): ItemAgenda[] {
     });
   }
 
-  return out.sort((a, b) => (a.hora ?? '99:99').localeCompare(b.hora ?? '99:99') || a.titulo.localeCompare(b.titulo, 'es'));
+  // Lo que dura todo el dia (un viaje, un plan sin hora) va primero.
+  return out.sort((a, b) => (a.hora ?? '').localeCompare(b.hora ?? '') || a.titulo.localeCompare(b.titulo, 'es'));
 }
 
 /** Dias (de una lista) en los que hay algo, con el color del primer plan. */
@@ -311,3 +312,20 @@ export const PLANTILLA_MALETA: { zona: string; cosas: string[] }[] = [
   { zona: 'Tecnología', cosas: ['Cargador del móvil', 'Batería externa', 'Adaptador de enchufe', 'Auriculares'] },
   { zona: 'Salud', cosas: ['Medicación', 'Botiquín básico'] },
 ];
+
+/**
+ * Lo siguiente que pasa, mirando hasta tres meses por delante. Sirve a la
+ * portada: "Proximo plan: Mercado y vermut, sabado 5".
+ */
+export function proximoPlan(
+  data: AppData,
+  hoy = today(),
+  horizonte = 90,
+): { fecha: string; item: ItemAgenda } | null {
+  for (let i = 0; i < horizonte; i++) {
+    const fecha = addDays(hoy, i);
+    const item = agendaDelDia(data, fecha)[0];
+    if (item) return { fecha, item };
+  }
+  return null;
+}

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import type { AppData, PlanEntry, PlanEvent } from '../types.js';
-import { diasHasta, etiquetaComida, proximasComidas, proximoEvento } from './inicio.js';
+import type { AppData, PlanEntry } from '../types.js';
+import { diasHasta, etiquetaComida, proximasComidas } from './inicio.js';
 
 const entrada = (id: string, date: string, slot: 'comida' | 'cena', extra: Partial<PlanEntry> = {}): PlanEntry => ({
   id,
@@ -11,7 +11,7 @@ const entrada = (id: string, date: string, slot: 'comida' | 'cena', extra: Parti
   ...extra,
 });
 
-const datos = (plan: PlanEntry[], events: PlanEvent[] = []) => ({ plan, events }) as unknown as AppData;
+const datos = (plan: PlanEntry[]) => ({ plan, events: [] }) as unknown as AppData;
 
 describe('proximasComidas', () => {
   const plan = [
@@ -43,20 +43,10 @@ describe('etiquetaComida', () => {
   });
 });
 
-describe('proximoEvento y diasHasta', () => {
-  const ev = (id: string, from: string, to: string): PlanEvent => ({ id, title: id, people: [], from, to, blocks: [] });
-
-  it('coge el primero que no ha terminado', () => {
-    const e = proximoEvento(datos([], [ev('viejo', '2026-11-01', '2026-11-03'), ev('b', '2026-12-20', '2026-12-27'), ev('a', '2026-12-05', '2026-12-05')]), '2026-11-29');
-    expect(e?.id).toBe('a');
-  });
-
-  it('un viaje en curso sigue siendo el proximo', () => {
-    expect(proximoEvento(datos([], [ev('en-curso', '2026-11-27', '2026-12-02')]), '2026-11-29')?.id).toBe('en-curso');
-  });
-
+describe('diasHasta', () => {
   it('cuenta dias', () => {
     expect(diasHasta('2026-12-05', '2026-11-29')).toBe(6);
     expect(diasHasta('2026-11-29', '2026-11-29')).toBe(0);
+    expect(diasHasta('2026-11-27', '2026-11-29')).toBe(-2);
   });
 });
