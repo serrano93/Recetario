@@ -1,4 +1,4 @@
-# Recetario
+# Laif (antes Recetario)
 
 Web app de recetas, menús de la semana y lista de la compra para dos personas
 con horarios flexibles.
@@ -107,26 +107,76 @@ un número del catálogo se corrigen todas las recetas a la vez. Cuando no se
 reconocen al menos dos tercios de los ingredientes, la ficha no enseña macros:
 un número a medias engaña más de lo que ayuda.
 
-## Editar con una IA
+## Planes (viajes, casa, citas y metas)
 
-En **Ajustes → Copiar para la IA** se copia el JSON completo junto con las reglas
-del formato. Pégalo en el chat que uses y pide lo que quieras:
+La cuarta pestaña. Arriba, una tira con la semana (un punto en los días con algo)
+y la agenda del día elegido; debajo, una tarjeta por plan. Cada plan es de un tipo
+y trae sus propias herramientas:
 
-> planifícame la semana con recetas rápidas, que el jueves ceno fuera
+- **Viaje**: fechas (con cuenta atrás), itinerario por días con enlace a Maps,
+  maleta con lista básica, reservas con código y enlace, y presupuesto frente a lo
+  gastado de verdad. **Al poner fechas se crea un plan que bloquea comida y cena**,
+  así el planificador no pide cocinar y la lista de la compra no cuenta esos días.
+- **Casa y decoración**: qué comprar (foto, precio, tienda y estado: idea →
+  elegido → pedido → en casa), total previsto y ya en casa, medidas y presupuesto.
+- **Citas y planes**: banco de ideas con categoría, precio y dónde; **sorteo** con
+  filtros; al marcar una como hecha pasa a **recuerdo** con fecha, foto y la nota
+  de cada uno.
+- **Meta de ahorro**: objetivo y fecha límite, aportaciones, progreso y cuánto
+  ahorrar al mes para llegar a tiempo, más hitos.
+- **Otro**: tareas y presupuesto.
 
-Pega la respuesta y elige qué hacer con ella:
+Todos llevan un **tablero de inspiración** con fotos y enlaces. Un enlace pegado
+se completa solo (título, foto y precio) leyendo sus etiquetas Open Graph
+(`api/enlace.ts`, con protección contra SSRF: solo http(s), puertos 80/443, sin
+IPs privadas, comprobadas en la propia conexión). Las fotos se reducen en el móvil
+(1600 px, WebP) y se suben a **Vercel Blob** (`api/subir.ts`): hay que crear un Blob
+store en Vercel (Storage) y conectarlo al proyecto para que exista
+`BLOB_READ_WRITE_TOKEN`; sin él los enlaces funcionan y las fotos avisan de que falta.
 
-- **Fusionar** (por defecto) — añade y actualiza solo lo que venga. La IA puede
-  devolver un trozo suelto, como `{"recipes": [...]}`, en vez del documento
-  entero: pedirle 40 KB de JSON completo es justo lo que hace que trunque o se
-  invente cosas.
-- **Reemplazar** — sustituye el recetario entero.
+Un gasto puede apuntarse a un plan (selector en «Apuntar gasto»), y el plan suma lo
+que se ha gastado de verdad. Hace falta la columna `gastos.proyecto`: se añade sola
+al primer uso, y `npm run bd:preparar` también la crea.
 
-Antes de cualquiera de las dos se guarda una copia, así que siempre hay
-**Deshacer**. El JSON se valida: lo que no se entiende se descarta y te avisa, en
-vez de romper la app. Acepta bloques ```` ```json ````, claves en español
-(`recetas`, `personas`, `ingredientes`...) e ingredientes escritos como texto
-suelto.
+En el documento, los planes son `proyectos` y lo que contienen son `piezas`
+(una fila por parada, compra, idea…), para que lo que añade cada uno al mismo plan
+se fusione sin pisarse.
+
+## Planificar el menú con IA
+
+En **Cocina → Semana → Planificar menú con IA** (o desde la portada, si no hay
+menú) se abre un asistente en cuatro pasos:
+
+1. **Días**: cuántos (1 a 7), desde cuándo y si comidas, cenas o las dos. Avisa de
+   los huecos que ya tienen algo y de los que no se cocinan en casa (viajes,
+   comidas fuera); lo ya planificado se respeta salvo que pidas sustituirlo.
+2. **Objetivos**: calorías y macros al día **de cada uno**. Con eso se ajusta la
+   ración: a quien le toca más come más del mismo plato, y la lista de la compra
+   suma raciones, no personas.
+3. **Ingredientes**: *hay que gastar* (restos de la nevera, la IA los usa sí o sí),
+   *estrella* (salen en varios platos) y *evitar*; tiempo máximo y estilo.
+4. **Menú**: una propuesta por hueco. Cada plato se puede **fijar**, cambiar por
+   **otro** o quitar, y se regenera lo que no está fijo.
+
+Al guardar, la IA escribe la receta de cada plato nuevo (ingredientes en crudo y
+en singular, para que el catálogo calcule los macros) y todo entra al calendario.
+Se guarda una copia antes, así que en **Ajustes → Copia de seguridad** siempre hay
+**Deshacer**. Si una receta no se puede escribir, el plato entra igualmente con su
+nombre para completarlo a mano.
+
+La IA es **DeepSeek** (`deepseek-chat`) y se llama solo desde el servidor
+(`api/menu.ts`): la clave `DEEPSEEK_API_KEY` no llega nunca al móvil. Una semana
+de menú cuesta menos de un céntimo. Va en dos tiempos (primero un plato por hueco
+y luego la receta de cada uno, de cuatro en cuatro) para no pasarse del tiempo de
+la función. Sin la clave, el asistente avisa de que falta.
+
+## Copia de seguridad
+
+**Ajustes → Copia de seguridad** copia o descarga todo el recetario como JSON, y
+permite restaurarlo pegándolo (**Fusionar** añade y actualiza sin tocar el resto;
+**Reemplazar** lo sustituye entero). Antes de cualquiera de las dos se guarda una
+copia local. El JSON se valida: lo que no se entiende se descarta y te avisa, en
+vez de romper la app. Los gastos no entran: viven solo en su pestaña.
 
 ## Puesta en marcha
 
@@ -196,6 +246,10 @@ sin ella, el catch-all de la SPA se traga las rutas de API y `/api/loquesea`
 devuelve el `index.html` con un 200 tan tranquilo. `GET /api/ping` sirve para
 comprobar de un vistazo que eso sigue bien.
 
+Para el asistente de menús hace falta `DEEPSEEK_API_KEY` (de platform.deepseek.com)
+en las variables de Vercel. `npm run local` también sirve `/api/menu`; con
+`DEEPSEEK_BASE_URL` se puede apuntar a un servidor de pruebas.
+
 Los secretos de servidor van en variables **sin** el prefijo `VITE_`, que es lo
 que las dejaría dentro del bundle público.
 
@@ -245,7 +299,7 @@ la API de Calendar:
 **2. Configura la pantalla de consentimiento.**
 <https://console.cloud.google.com/auth/overview> → **Comenzar**. Te pedirá:
 
-- *Nombre de la app*: Recetario. *Correo de asistencia*: el tuyo.
+- *Nombre de la app*: Laif. *Correo de asistencia*: el tuyo.
 - *Público*: **Externo**. (Interno solo existe con Google Workspace; con cuentas
   de Gmail normales no aparece.)
 - *Datos de contacto*: tu correo.
@@ -381,7 +435,10 @@ src/
     constructor.ts  reparto del plato, preparaciones y pasos (+ tests)
     plan.ts         quién come en casa cada día
     validate.ts     saneado de JSON de fuera; nunca lanza
-    aiPrompt.ts     instrucciones que acompañan al export
+    menuIA.ts       asistente de menús: mensajes, lectura de la respuesta y raciones
+    menuCliente.ts  llamadas a /api/menu y reparto en paralelo
+    planes.ts       agenda, ahorro, sorteo y viaje → plan que bloquea comidas
+    imagen.ts       reducir y subir fotos, vista previa de enlaces
     servidor.ts     acceso y llamadas a api/
     sincronizador.ts reglas de la sincronización (+ tests)
     merge.ts        fusión sin perder lo que hizo el otro (+ merge.test.ts)
@@ -426,5 +483,5 @@ Notas de implementación:
 - **Funciona sin cobertura.** `public/sw.js` precachea el HTML y los ficheros que
   este declara, así que la app abre en el súper sin señal. El HTML va
   *network-first*, para que una versión nueva entre siempre que haya red.
-- **Tipografías auto-alojadas** en `public/fonts`: sin peticiones a terceros y
+- **Tipografías auto-alojadas** en fontsource (Fraunces y Manrope): sin peticiones a terceros y
   legibles aunque no haya red en el supermercado.

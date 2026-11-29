@@ -4,6 +4,7 @@ import type { Gasto, PersonId } from '../types.js';
 import { today } from '../lib/dates.js';
 import { newId } from '../lib/validate.js';
 import { conLapidas, sellar } from '../lib/merge.js';
+import { useGuardarGasto } from '../lib/gastosStore.js';
 import { formatearEuros, liquidacion, resumenGastos } from '../lib/gastos.js';
 import { fechaCorta, historial, personaDe } from '../lib/historial.js';
 import { GastoSheet } from '../components/GastoSheet.js';
@@ -32,24 +33,15 @@ export function GastosView() {
 
   const detalle = (g: Gasto) => {
     const quien = g.pagadoPor === 'conjunta' ? 'conjunta' : `pagó ${nombre(g.pagadoPor)}`;
+    const plan = g.proyecto ? data.proyectos?.find((p) => p.id === g.proyecto)?.titulo : undefined;
     if (g.ajuste) return `${fechaCorta(g.fecha)} · ${quien} · cuentas hechas`;
     const para = g.imputadoA.length >= personas.length ? 'a medias' : `de ${g.imputadoA.map(nombre).join(' y ')}`;
-    return `${fechaCorta(g.fecha)} · ${quien} · ${para}`;
+    return `${fechaCorta(g.fecha)} · ${quien} · ${para}${plan ? ` · ${plan}` : ''}`;
   };
 
+  const guardarGasto = useGuardarGasto();
   const guardar = (g: Gasto) => {
-    update((prev) => {
-      const lista = prev.gastos ?? [];
-      const sellado = sellar(g);
-      return {
-        ...prev,
-        gastos: lista.some((x) => x.id === g.id)
-          ? lista.map((x) => (x.id === g.id ? sellado : x))
-          : [...lista, sellado],
-        // Guardar un pendiente es confirmarlo.
-        porConfirmar: prev.porConfirmar?.filter((x) => x.id !== g.id),
-      };
-    });
+    guardarGasto(g);
     setAbierto(null);
   };
 
@@ -186,6 +178,7 @@ export function GastosView() {
           gasto={abierto === 'nuevo' ? undefined : abierto}
           personas={personas}
           pagadorInicial={personaDe(usuario, personas) ?? 'conjunta'}
+          proyectos={(data.proyectos ?? []).filter((p) => p.estado !== 'hecho' || p.id === (abierto !== 'nuevo' ? abierto.proyecto : undefined))}
           onGuardar={guardar}
           onBorrar={borrar}
           onClose={() => setAbierto(null)}

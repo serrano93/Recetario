@@ -1,10 +1,13 @@
-import { CURRENT_VERSION, SLOTS } from '../types.js';
+import { COLORES_PROYECTO, CURRENT_VERSION, SLOTS, TIPOS_PROYECTO } from '../types.js';
 import type {
   AjustesGoogle,
   AppData,
   Gasto,
   Ingredient,
   ManualItem,
+  Objetivo,
+  Pieza,
+  Proyecto,
   Person,
   PersonId,
   PlanEntry,
@@ -12,6 +15,9 @@ import type {
   Recipe,
   Slot,
   Tombstone,
+  EstadoCompra,
+  EstadoProyecto,
+  TipoPieza,
 } from '../types.js';
 import { DESPENSA_POR_DEFECTO } from './ingredients.js';
 import { today } from './dates.js';
@@ -108,6 +114,24 @@ function parseRatings(v: unknown, peopleIds: Set<string>): Record<string, number
   return Object.keys(out).length > 0 ? out : undefined;
 }
 
+/** Un numero positivo y razonable, o nada. */
+function positivo(v: unknown, max: number): number | undefined {
+  const n = asNumber(v);
+  return n !== undefined && n > 0 && n <= max ? Math.round(n) : undefined;
+}
+
+function parseObjetivos(v: unknown): Objetivo | undefined {
+  if (!isRecord(v)) return undefined;
+  const kcal = positivo(v.kcal, 8000);
+  if (!kcal) return undefined;
+  return {
+    kcal,
+    prot: positivo(v.prot, 600),
+    hc: positivo(v.hc, 1000),
+    grasa: positivo(v.grasa, 500),
+  };
+}
+
 function parsePerson(v: unknown, i: number): Person | null {
   if (!isRecord(v)) return null;
   const name = asString(v.name ?? v.nombre).trim();
@@ -115,11 +139,36 @@ function parsePerson(v: unknown, i: number): Person | null {
   return {
     id: asString(v.id).trim() || newId('p'),
     name,
-    color: asString(v.color).trim() || (i === 0 ? '#e07a5f' : '#3d8f8f'),
+    color: asString(v.color).trim() || (i === 0 ? '#3a4425' : '#b4532f'),
+    objetivos: parseObjetivos(v.objetivos),
   };
 }
 
-function parseRecipe(v: unknown, peopleIds: Set<string>): Recipe | null {
+/** Raciones por persona: de un cuarto de racion a tres, en pasos de 0,25. */
+function parseRaciones(v: unknown, peopleIds: Set<string>): Record<string, number> | undefined {
+  if (!isRecord(v)) return undefined;
+  const out: Record<string, number> = {};
+  for (const [id, valor] of Object.entries(v)) {
+    if (!peopleIds.has(id)) continue;
+    const n = asNumber(valor);
+    if (n === undefined || n <= 0) continue;
+    out[id] = Math.min(3, Math.max(0.25, Math.round(n * 4) / 4));
+  }
+  return Object.keys(out).length > 0 ? out : undefined;
+}
+
+function parseNutricionIA(v: unknown): Recipe['nutricionIA'] {
+  if (!isRecord(v)) return undefined;
+  const kcal = positivo(v.kcal, 5000);
+  if (!kcal) return undefined;
+  const g = (x: unknown) => {
+    const n = asNumber(x);
+    return n !== undefined && n >= 0 && n <= 1000 ? Math.round(n) : 0;
+  };
+  return { kcal, prot: g(v.prot), hc: g(v.hc), grasa: g(v.grasa) };
+}
+
+export function parseRecipe(v: unknown, peopleIds: Set<string>): Recipe | null {
   if (!isRecord(v)) return null;
   const name = asString(v.name ?? v.nombre).trim();
   if (!name) return null;
@@ -136,6 +185,7 @@ function parseRecipe(v: unknown, peopleIds: Set<string>): Recipe | null {
       .filter((x): x is Ingredient => x !== null),
     steps: asString(v.steps ?? v.pasos),
     notes: asString(v.notes ?? v.notas) || undefined,
+    nutricionIA: parseNutricionIA(v.nutricionIA ?? v.nutricion),
     fits: asSlots(v.fits ?? v.encaja),
     favorite: v.favorite === true || v.favorita === true ? true : undefined,
     ratings: parseRatings(v.ratings ?? v.valoraciones, peopleIds),
@@ -143,7 +193,7 @@ function parseRecipe(v: unknown, peopleIds: Set<string>): Recipe | null {
   };
 }
 
-function parseEntry(v: unknown, peopleIds: Set<string>): PlanEntry | null {
+export function parseEntry(v: unknown, peopleIds: Set<string>): PlanEntry | null {
   if (!isRecord(v)) return null;
   const date = asString(v.date ?? v.fecha).trim();
   if (!ISO_RE.test(date)) return null;
@@ -162,6 +212,7 @@ function parseEntry(v: unknown, peopleIds: Set<string>): PlanEntry | null {
     people: people.length ? people : [...peopleIds],
     recipeId,
     text,
+    raciones: parseRaciones(v.raciones, peopleIds),
     done: v.done === true || v.hecho === true ? true : undefined,
     batch: v.batch === true || v.tanda === true ? true : undefined,
     leftoverOf: asString(v.leftoverOf ?? v.sobrasDe).trim() || undefined,
@@ -278,6 +329,95 @@ function parseGasto(v: unknown, peopleIds: Set<string>): Gasto | null {
     pagadoPor: esConjunta ? 'conjunta' : (pagadoPor as PersonId),
     imputadoA,
     ajuste: v.ajuste === true || v.liquidacion === true ? true : undefined,
+    proyecto: corto(v.proyecto, 80),
+    updatedAt: asString(v.updatedAt) || undefined,
+  };
+}
+
+/* --- Planes --------------------------------------------------------------- */
+
+const ESTADOS_PROYECTO: EstadoProyecto[] = ['idea', 'en-marcha', 'hecho'];
+const TIPOS_PIEZA: TipoPieza[] = [
+  'tarea', 'parada', 'reserva', 'compra', 'idea', 'aportacion', 'medida', 'foto', 'enlace',
+];
+const ESTADOS_COMPRA: EstadoCompra[] = ['idea', 'elegido', 'pedido', 'en-casa'];
+
+/** Solo se admiten enlaces http(s): lo demas (javascript:, data:) no se guarda. */
+function asUrl(v: unknown): string | undefined {
+  const s = asString(v).trim();
+  if (!s || s.length > 2000) return undefined;
+  try {
+    const u = new URL(s);
+    return u.protocol === 'http:' || u.protocol === 'https:' ? u.toString() : undefined;
+  } catch {
+    return undefined;
+  }
+}
+
+/** Euros no negativos con dos decimales. */
+function asEuros(v: unknown): number | undefined {
+  const n = asNumber(v);
+  return n !== undefined && n >= 0 && n < 10_000_000 ? Math.round(n * 100) / 100 : undefined;
+}
+
+const corto = (v: unknown, max: number): string | undefined => asString(v).trim().slice(0, max) || undefined;
+
+export function parseProyecto(v: unknown): Proyecto | null {
+  if (!isRecord(v)) return null;
+  const titulo = corto(v.titulo ?? v.title ?? v.nombre, 120);
+  if (!titulo) return null;
+  const tipo = TIPOS_PROYECTO.find((t) => t === v.tipo) ?? 'libre';
+  const estado = ESTADOS_PROYECTO.find((e) => e === v.estado) ?? 'idea';
+  const color = COLORES_PROYECTO.find((c) => c === v.color) ?? 'oliva';
+  const desde = ISO_RE.test(asString(v.desde)) ? asString(v.desde) : undefined;
+  const hasta = ISO_RE.test(asString(v.hasta)) ? asString(v.hasta) : undefined;
+  return {
+    id: asString(v.id).trim() || newId('pr'),
+    tipo,
+    titulo,
+    estado,
+    color,
+    desde,
+    hasta: desde && hasta && hasta < desde ? desde : hasta,
+    presupuesto: asEuros(v.presupuesto),
+    objetivoAhorro: asEuros(v.objetivoAhorro),
+    portada: asUrl(v.portada),
+    notas: corto(v.notas, 4000),
+    eventoId: corto(v.eventoId, 80),
+    updatedAt: asString(v.updatedAt) || undefined,
+  };
+}
+
+export function parsePieza(v: unknown, peopleIds: Set<string>): Pieza | null {
+  if (!isRecord(v)) return null;
+  const proyectoId = asString(v.proyectoId).trim();
+  const titulo = corto(v.titulo ?? v.title ?? v.nombre, 160);
+  if (!proyectoId || !titulo) return null;
+  const tipo = TIPOS_PIEZA.find((t) => t === v.tipo);
+  if (!tipo) return null;
+  const nivel = asNumber(v.nivel);
+  const orden = asNumber(v.orden);
+  const quien = asString(v.quien).trim();
+  const hora = asString(v.hora).trim();
+  return {
+    id: asString(v.id).trim() || newId('pz'),
+    proyectoId,
+    tipo,
+    titulo,
+    hecho: v.hecho === true ? true : undefined,
+    notas: corto(v.notas, 4000),
+    fecha: ISO_RE.test(asString(v.fecha)) ? asString(v.fecha) : undefined,
+    hora: /^\d{2}:\d{2}$/.test(hora) ? hora : undefined,
+    lugar: corto(v.lugar, 160),
+    url: asUrl(v.url),
+    imagen: asUrl(v.imagen),
+    precio: asEuros(v.precio),
+    estado: ESTADOS_COMPRA.find((e) => e === v.estado),
+    zona: corto(v.zona, 60),
+    quien: quien === 'compartido' || peopleIds.has(quien) ? quien : undefined,
+    nivel: nivel !== undefined && nivel >= 1 && nivel <= 3 ? Math.round(nivel) : undefined,
+    valoraciones: parseRatings(v.valoraciones, peopleIds),
+    orden: orden !== undefined && Number.isFinite(orden) ? orden : undefined,
     updatedAt: asString(v.updatedAt) || undefined,
   };
 }
@@ -342,6 +482,15 @@ export function sanitize(input: unknown): ValidationResult {
     .map(parseManual)
     .filter((x): x is ManualItem => x !== null);
 
+  const proyectos = asArray(raw.proyectos)
+    .map(parseProyecto)
+    .filter((x): x is Proyecto => x !== null);
+  const idsProyecto = new Set(proyectos.map((p) => p.id));
+  // Una pieza sin plan no se puede ver en ningun sitio: no tiene sentido guardarla.
+  const piezas = asArray(raw.piezas)
+    .map((v) => parsePieza(v, peopleIds))
+    .filter((x): x is Pieza => x !== null && idsProyecto.has(x.proyectoId));
+
   const gastosRaw = asArray(raw.gastos);
   const gastos = gastosRaw.map((v) => parseGasto(v, peopleIds)).filter((x): x is Gasto => x !== null);
   if (gastos.length < gastosRaw.length) {
@@ -360,6 +509,8 @@ export function sanitize(input: unknown): ValidationResult {
       plan,
       events,
       compra,
+      proyectos,
+      piezas,
       gastos,
       porConfirmar: asArray(raw.porConfirmar)
         .map((v) => parseGasto(v, peopleIds))
@@ -428,6 +579,24 @@ export function sanitizePartial(
     counts.planes = events.length;
   }
 
+  const proyectosRaw = input.proyectos;
+  if (proyectosRaw !== undefined) {
+    const proyectos = asArray(proyectosRaw)
+      .map(parseProyecto)
+      .filter((x): x is Proyecto => x !== null);
+    patch.proyectos = proyectos;
+    counts.planes_nuevos = proyectos.length;
+  }
+
+  const piezasRaw = input.piezas;
+  if (piezasRaw !== undefined) {
+    const piezas = asArray(piezasRaw)
+      .map((v) => parsePieza(v, peopleIds))
+      .filter((x): x is Pieza => x !== null);
+    patch.piezas = piezas;
+    counts.piezas = piezas.length;
+  }
+
   const compraRaw = input.compra ?? input.shopping;
   if (compraRaw !== undefined) {
     const compra = asArray(compraRaw).map(parseManual).filter((x): x is ManualItem => x !== null);
@@ -447,8 +616,8 @@ export function sanitizePartial(
 
 export function defaultPeople(): Person[] {
   return [
-    { id: 'javi', name: 'Javi', color: '#e07a5f' },
-    { id: 'andrea', name: 'Andrea', color: '#3d8f8f' },
+    { id: 'javi', name: 'Javi', color: '#3a4425' },
+    { id: 'andrea', name: 'Andrea', color: '#b4532f' },
   ];
 }
 

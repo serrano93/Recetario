@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import type { Gasto, Person, PersonId } from '../types.js';
+import type { Gasto, Person, PersonId, Proyecto } from '../types.js';
 import { today } from '../lib/dates.js';
 import { formatearEuros, resumenGastos } from '../lib/gastos.js';
 import { newId } from '../lib/validate.js';
@@ -52,6 +52,8 @@ export function GastoSheet({
   gasto,
   personas,
   pagadorInicial,
+  proyectos = [],
+  proyectoInicial,
   onGuardar,
   onBorrar,
   onClose,
@@ -60,6 +62,10 @@ export function GastoSheet({
   gasto?: Gasto;
   personas: Person[];
   pagadorInicial: Pagador;
+  /** Planes a los que se puede apuntar el gasto (viajes, casa...). Sin ellos no sale el selector. */
+  proyectos?: Proyecto[];
+  /** Plan preseleccionado al apuntar desde dentro de uno. */
+  proyectoInicial?: string;
   onGuardar: (g: Gasto) => void;
   onBorrar: (g: Gasto) => void;
   onClose: () => void;
@@ -74,6 +80,8 @@ export function GastoSheet({
     gasto && gasto.imputadoA.length === 1 ? gasto.imputadoA[0] : 'todos',
   );
 
+  const [proyecto, setProyecto] = useState<string>(gasto?.proyecto ?? proyectoInicial ?? '');
+
   const importe = parseCantidad(cantidad);
   const nuevo: Gasto | null =
     importe && concepto.trim() && fecha
@@ -85,6 +93,7 @@ export function GastoSheet({
           cantidad: importe,
           pagadoPor: pagador,
           imputadoA: de === 'todos' ? ids : [de],
+          proyecto: proyecto || undefined,
         }
       : null;
 
@@ -164,6 +173,19 @@ export function GastoSheet({
             onChange={(e) => setFecha(e.target.value)}
           />
         </div>
+        {proyectos.length > 0 && (
+          <div className="field">
+            <label htmlFor="gasto-plan">Plan (opcional)</label>
+            <select id="gasto-plan" className="select" value={proyecto} onChange={(e) => setProyecto(e.target.value)}>
+              <option value="">Ninguno</option>
+              {proyectos.map((p) => (
+                <option key={p.id} value={p.id}>
+                  {p.titulo}
+                </option>
+              ))}
+            </select>
+          </div>
+        )}
         <p className="small muted efecto" aria-live="polite">
           {efecto}
         </p>

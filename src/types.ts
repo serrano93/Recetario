@@ -8,11 +8,21 @@
 
 export type PersonId = string;
 
+/** Lo que quiere comer una persona al dia. Los macros son gramos. */
+export interface Objetivo {
+  kcal: number;
+  prot?: number;
+  hc?: number;
+  grasa?: number;
+}
+
 export interface Person {
   id: PersonId;
   name: string;
   /** Color de acento para distinguir sus comidas en el calendario. */
   color: string;
+  /** Calorias y macros diarios. Los usa el asistente de menus para ajustar raciones. */
+  objetivos?: Objetivo;
 }
 
 /** Momento del dia en el que se come. */
@@ -47,6 +57,11 @@ export interface Recipe {
   /** Pasos en texto libre, una linea por paso. */
   steps: string;
   notes?: string;
+  /**
+   * Calorias y macros por racion que estimo la IA al crearla. Solo se usa si el
+   * catalogo de alimentos no reconoce los ingredientes (ver `macrosDeReceta`).
+   */
+  nutricionIA?: { kcal: number; prot: number; hc: number; grasa: number };
   /** Slots para los que encaja la receta. Vacio = vale para todo. */
   fits: Slot[];
   /** Marcada como favorita, sale primero en el listado. */
@@ -79,6 +94,12 @@ export interface PlanEntry {
   recipeId?: string;
   /** Texto libre cuando no hay receta: "sobras", "pizza congelada". */
   text?: string;
+  /**
+   * Cuanto come cada uno respecto a una racion base (1 = una racion). Falta =
+   * 1 para todos. Lo rellena el asistente de menus segun los objetivos de cada
+   * persona, y la lista de la compra suma las raciones, no las personas.
+   */
+  raciones?: Record<PersonId, number>;
   /** Ya cocinado/comido: se tacha y deja de contar para la compra. */
   done?: boolean;
   /**
@@ -168,7 +189,87 @@ export interface Gasto {
    * estilo; en el balance se comporta como cualquier otro gasto.
    */
   ajuste?: boolean;
+  /** Plan al que pertenece el gasto (un viaje, la reforma...): su `id` de Proyecto. */
+  proyecto?: string;
   /** Ultima vez que se toco. Lo usa la fusion para saber que version gana. */
+  updatedAt?: string;
+}
+
+/* --- Planes: viajes, casa, citas y metas --------------------------------- */
+
+export type TipoProyecto = 'viaje' | 'casa' | 'citas' | 'meta' | 'libre';
+export type EstadoProyecto = 'idea' | 'en-marcha' | 'hecho';
+/** Color de la tarjeta: nombres de la paleta, no hexadecimales. */
+export type ColorProyecto = 'oliva' | 'terracota' | 'salvia' | 'arcilla' | 'negro';
+
+export const TIPOS_PROYECTO: TipoProyecto[] = ['viaje', 'casa', 'citas', 'meta', 'libre'];
+export const COLORES_PROYECTO: ColorProyecto[] = ['oliva', 'terracota', 'salvia', 'arcilla', 'negro'];
+
+/**
+ * Algo que se planea durante un tiempo: un viaje, reformar el salon, una lista
+ * de citas, un ahorro. Las cosas que contiene (paradas, compras, ideas...) son
+ * `Pieza` aparte, para que dos moviles anadiendo a la vez no se pisen.
+ */
+export interface Proyecto {
+  id: string;
+  tipo: TipoProyecto;
+  titulo: string;
+  estado: EstadoProyecto;
+  color: ColorProyecto;
+  /** Fechas ISO. En un viaje, de salida y vuelta. En una meta, `hasta` es la fecha limite. */
+  desde?: string;
+  hasta?: string;
+  /** Euros previstos. */
+  presupuesto?: number;
+  /** Euros que se quieren ahorrar (solo metas). */
+  objetivoAhorro?: number;
+  /** Foto de portada (URL). */
+  portada?: string;
+  notas?: string;
+  /** Id del `PlanEvent` que bloquea las comidas durante un viaje. */
+  eventoId?: string;
+  updatedAt?: string;
+}
+
+export type TipoPieza =
+  | 'tarea' // hito, o cosa que meter en la maleta
+  | 'parada' // itinerario
+  | 'reserva'
+  | 'compra' // casa
+  | 'idea' // citas
+  | 'aportacion' // ahorro
+  | 'medida'
+  | 'foto'
+  | 'enlace';
+
+export type EstadoCompra = 'idea' | 'elegido' | 'pedido' | 'en-casa';
+
+export interface Pieza {
+  id: string;
+  proyectoId: string;
+  tipo: TipoPieza;
+  titulo: string;
+  hecho?: boolean;
+  notas?: string;
+  fecha?: string;
+  /** HH:MM. */
+  hora?: string;
+  lugar?: string;
+  url?: string;
+  /** Foto subida (URL). */
+  imagen?: string;
+  /** Euros. En una aportacion, lo ahorrado. */
+  precio?: number;
+  estado?: EstadoCompra;
+  /** Habitacion o zona (casa), categoria (citas) o bloque (maleta). */
+  zona?: string;
+  /** Persona o 'compartido'. */
+  quien?: string;
+  /** Nivel de gasto de una idea, de 1 (€) a 3 (€€€). */
+  nivel?: number;
+  /** De 0,5 a 5, lo que le puso cada uno a algo que ya hicisteis. */
+  valoraciones?: Record<PersonId, number>;
+  orden?: number;
   updatedAt?: string;
 }
 
@@ -240,6 +341,10 @@ export interface AppData {
   deleted?: Tombstone[];
   /** Ajustes de integraciones. Sin secretos: se sirve al navegador entero. */
   integraciones?: { google?: AjustesGoogle };
+  /** Planes en marcha: viajes, casa, citas y metas. */
+  proyectos?: Proyecto[];
+  /** Lo que contiene cada plan. */
+  piezas?: Pieza[];
   /** Ingredientes marcados como comprados (clave normalizada del ingrediente). */
   compradosIds: string[];
   /**

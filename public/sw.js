@@ -17,7 +17,7 @@
  *    respuestas solo serviria para mostrar datos rancios.
  */
 
-const VERSION = 'v1';
+const VERSION = 'v2';
 const SHELL = `recetario-shell-${VERSION}`;
 const ASSETS = `recetario-assets-${VERSION}`;
 
@@ -34,8 +34,26 @@ async function precachear() {
   await cache.put('/', res.clone());
 
   const html = await res.text();
-  const urls = new Set(['/favicon.svg', '/manifest.webmanifest']);
+  const urls = new Set([
+    '/favicon-32.png',
+    '/apple-touch-icon.png',
+    '/icon-192.png',
+    '/icon-512.png',
+    '/manifest.webmanifest',
+  ]);
   for (const m of html.matchAll(/(?:src|href)="(\/(?:assets|fonts)\/[^"]+)"/g)) urls.add(m[1]);
+
+  // Las fuentes no salen en el HTML sino dentro del CSS. Se guardan solo las
+  // del subconjunto latin (cubre el castellano): el resto no se pediria nunca.
+  const hojas = [...urls].filter((u) => u.endsWith('.css'));
+  for (const hoja of hojas) {
+    try {
+      const css = await (await fetch(hoja)).text();
+      for (const m of css.matchAll(/url\((\/assets\/[^)]+-latin-(?!ext)[^)]+\.woff2)\)/g)) urls.add(m[1]);
+    } catch {
+      // Sin la fuente la app se lee igual con la del sistema.
+    }
+  }
 
   const assets = await caches.open(ASSETS);
   // Con allSettled un fichero que falle no tumba la instalacion entera.
@@ -66,7 +84,7 @@ function esEstatico(url) {
   return (
     url.pathname.startsWith('/assets/') ||
     url.pathname.startsWith('/fonts/') ||
-    url.pathname === '/favicon.svg' ||
+    /^\/(favicon-32|apple-touch-icon|icon-\d+|icon-maskable-\d+)\.png$/.test(url.pathname) ||
     url.pathname === '/manifest.webmanifest'
   );
 }

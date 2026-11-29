@@ -133,3 +133,49 @@ export const IconGrip = ({ size = 18 }: P) => (
     <circle cx="15" cy="18" r="1.3" fill="currentColor" stroke="none" />
   </svg>
 );
+
+export const IconHome = ({ size = 22 }: P) => (
+  <svg {...base(size)} aria-hidden="true">
+    <path d="M3 11l9-7 9 7v9a1 1 0 0 1-1 1h-5v-6h-6v6H4a1 1 0 0 1-1-1z" />
+  </svg>
+);
+
+/** Olla con vapor: la pestana de cocina. */
+export const IconPot = ({ size = 22 }: P) => (
+  <svg {...base(size)} aria-hidden="true">
+    <path d="M4 13c0 4 3.6 7 8 7s8-3 8-7" />
+    <path d="M3 13h18" />
+    <path d="M9 9c0-2 1-3 1-5M14 9c0-2 1-3 1-5" />
+  </svg>
+);
+
+export const IconHeart = ({ size = 22, filled = false }: P & { filled?: boolean }) => (
+  <svg {...base(size)} fill={filled ? 'currentColor' : 'none'} aria-hidden="true">
+    <path d="M12 20s-7-4.4-7-10a4 4 0 0 1 7-2.6A4 4 0 0 1 19 10c0 5.6-7 10-7 10z" />
+  </svg>
+);
+
+export const IconList = ({ size = 22 }: P) => (
+  <svg {...base(size)} aria-hidden="true">
+    <path d="M9 6h11M9 12h11M9 18h11" />
+    <path d="M4 6h.01M4 12h.01M4 18h.01" />
+  </svg>
+);
+
+export const IconChevron = ({ size = 20 }: P) => (
+  <svg {...base(size)} aria-hidden="true">
+    <path d="M9 6l6 6-6 6" />
+  </svg>
+);
+
+export const IconBack = ({ size = 20 }: P) => (
+  <svg {...base(size)} aria-hidden="true">
+    <path d="M15 6l-6 6 6 6" />
+  </svg>
+);
+
+export const IconSparkle = ({ size = 22 }: P) => (
+  <svg {...base(size)} aria-hidden="true">
+    <path d="M12 3v3M12 18v3M3 12h3M18 12h3M5.6 5.6l2.1 2.1M16.3 16.3l2.1 2.1M5.6 18.4l2.1-2.1M16.3 7.7l2.1-2.1" />
+  </svg>
+);

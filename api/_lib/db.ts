@@ -68,6 +68,23 @@ export async function subirVersion(): Promise<void> {
 
 /* --- Gastos ------------------------------------------------------------- */
 
+/**
+ * La columna `proyecto` se anadio despues de crear la tabla. Si el codigo nuevo
+ * se despliega antes de ejecutar `npm run bd:preparar`, sin esto todas las
+ * lecturas de gastos fallarian. El alter es idempotente y se hace una vez por
+ * instancia, asi que el orden de despliegue deja de importar.
+ */
+let esquemaAlDia: Promise<void> | null = null;
+function asegurarEsquema(): Promise<void> {
+  esquemaAlDia ??= consulta()('alter table gastos add column if not exists proyecto text')
+    .then(() => undefined)
+    .catch((e) => {
+      esquemaAlDia = null;
+      throw e;
+    });
+  return esquemaAlDia;
+}
+
 function aGasto(f: Record<string, unknown>): Gasto {
   return {
     id: f.id as string,
@@ -77,11 +94,13 @@ function aGasto(f: Record<string, unknown>): Gasto {
     pagadoPor: f.pagado_por as string,
     imputadoA: f.imputado_a as string[],
     ajuste: f.ajuste ? true : undefined,
+    proyecto: (f.proyecto as string | null) || undefined,
     updatedAt: (f.actualizado as string) || undefined,
   };
 }
 
 async function leerGastos(): Promise<{ gastos: Gasto[]; porConfirmar: Gasto[]; lapidas: Tombstone[] }> {
+  await asegurarEsquema();
   const filas = await consulta()('select * from gastos order by fecha, creado, id');
   const vivas = filas.filter((f) => !f.borrado);
   return {
@@ -96,6 +115,7 @@ async function leerGastos(): Promise<{ gastos: Gasto[]; porConfirmar: Gasto[]; l
  * hay (también posterior a su borrado), así que repetirlo no cambia nada.
  */
 async function aplicarGastos(gastos: Gasto[], lapidas: Tombstone[]): Promise<void> {
+  await asegurarEsquema();
   const q = consulta();
   const borradoEn = new Map(lapidas.map((l) => [l.id, l.at]));
   const ahora = new Date().toISOString();
@@ -107,15 +127,16 @@ async function aplicarGastos(gastos: Gasto[], lapidas: Tombstone[]): Promise<voi
     const centimos = Math.round(g.cantidad * 100);
     if (centimos <= 0) continue;
     await q(
-      `insert into gastos (id, fecha, concepto, centimos, pagado_por, imputado_a, ajuste, creado, actualizado)
-       values ($1, $2, $3, $4, $5, $6, $7, $8, $9)
+      `insert into gastos (id, fecha, concepto, centimos, pagado_por, imputado_a, ajuste, proyecto, creado, actualizado)
+       values ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10)
        on conflict (id) do update set
          fecha = excluded.fecha, concepto = excluded.concepto, centimos = excluded.centimos,
          pagado_por = excluded.pagado_por, imputado_a = excluded.imputado_a, ajuste = excluded.ajuste,
+         proyecto = excluded.proyecto,
          actualizado = excluded.actualizado, borrado = null, estado = 'confirmado'
        where (excluded.actualizado > gastos.actualizado or gastos.estado = 'pendiente')
          and (gastos.borrado is null or excluded.actualizado > gastos.borrado)`,
-      [g.id, g.fecha, g.concepto, centimos, g.pagadoPor, g.imputadoA, g.ajuste === true, ahora, sello],
+      [g.id, g.fecha, g.concepto, centimos, g.pagadoPor, g.imputadoA, g.ajuste === true, g.proyecto ?? null, ahora, sello],
     );
   }
 
