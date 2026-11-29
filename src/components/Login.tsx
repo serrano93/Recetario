@@ -43,7 +43,7 @@ export function Login({ onSkip }: { onSkip: () => void }) {
       >
         <div className="row" style={{ marginBottom: 14, color: 'var(--accent)' }}>
           <IconChef size={28} />
-          <h1 style={{ fontSize: '1.3rem' }}>Recetario</h1>
+          <h1 style={{ fontSize: '1.3rem' }}>Laif</h1>
         </div>
 
         <p className="small muted" style={{ marginTop: 0 }}>

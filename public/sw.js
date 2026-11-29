@@ -17,7 +17,7 @@
  *    respuestas solo serviria para mostrar datos rancios.
  */
 
-const VERSION = 'v1';
+const VERSION = 'v2';
 const SHELL = `recetario-shell-${VERSION}`;
 const ASSETS = `recetario-assets-${VERSION}`;
 
@@ -34,7 +34,13 @@ async function precachear() {
   await cache.put('/', res.clone());
 
   const html = await res.text();
-  const urls = new Set(['/favicon.svg', '/manifest.webmanifest']);
+  const urls = new Set([
+    '/favicon-32.png',
+    '/apple-touch-icon.png',
+    '/icon-192.png',
+    '/icon-512.png',
+    '/manifest.webmanifest',
+  ]);
   for (const m of html.matchAll(/(?:src|href)="(\/(?:assets|fonts)\/[^"]+)"/g)) urls.add(m[1]);
 
   const assets = await caches.open(ASSETS);
@@ -66,7 +72,7 @@ function esEstatico(url) {
   return (
     url.pathname.startsWith('/assets/') ||
     url.pathname.startsWith('/fonts/') ||
-    url.pathname === '/favicon.svg' ||
+    /^\/(favicon-32|apple-touch-icon|icon-\d+|icon-maskable-\d+)\.png$/.test(url.pathname) ||
     url.pathname === '/manifest.webmanifest'
   );
 }

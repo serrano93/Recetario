@@ -1,4 +1,4 @@
-# Recetario
+# Laif (antes Recetario)
 
 Web app de recetas, menús de la semana y lista de la compra para dos personas
 con horarios flexibles.
@@ -245,7 +245,7 @@ la API de Calendar:
 **2. Configura la pantalla de consentimiento.**
 <https://console.cloud.google.com/auth/overview> → **Comenzar**. Te pedirá:
 
-- *Nombre de la app*: Recetario. *Correo de asistencia*: el tuyo.
+- *Nombre de la app*: Laif. *Correo de asistencia*: el tuyo.
 - *Público*: **Externo**. (Interno solo existe con Google Workspace; con cuentas
   de Gmail normales no aparece.)
 - *Datos de contacto*: tu correo.
