@@ -4,6 +4,7 @@ import type { Gasto, PersonId } from '../types.js';
 import { today } from '../lib/dates.js';
 import { newId } from '../lib/validate.js';
 import { conLapidas, sellar } from '../lib/merge.js';
+import { useGuardarGasto } from '../lib/gastosStore.js';
 import { formatearEuros, liquidacion, resumenGastos } from '../lib/gastos.js';
 import { fechaCorta, historial, personaDe } from '../lib/historial.js';
 import { GastoSheet } from '../components/GastoSheet.js';
@@ -37,19 +38,9 @@ export function GastosView() {
     return `${fechaCorta(g.fecha)} · ${quien} · ${para}`;
   };
 
+  const guardarGasto = useGuardarGasto();
   const guardar = (g: Gasto) => {
-    update((prev) => {
-      const lista = prev.gastos ?? [];
-      const sellado = sellar(g);
-      return {
-        ...prev,
-        gastos: lista.some((x) => x.id === g.id)
-          ? lista.map((x) => (x.id === g.id ? sellado : x))
-          : [...lista, sellado],
-        // Guardar un pendiente es confirmarlo.
-        porConfirmar: prev.porConfirmar?.filter((x) => x.id !== g.id),
-      };
-    });
+    guardarGasto(g);
     setAbierto(null);
   };
 

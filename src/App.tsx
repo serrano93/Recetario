@@ -1,11 +1,16 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import type { ReactNode } from 'react';
 import { StoreProvider, useStore } from './store.js';
 import { CocinaView } from './views/CocinaView.js';
 import { GastosView } from './views/GastosView.js';
 import { DataView } from './views/DataView.js';
+import { InicioView } from './views/InicioView.js';
+import { PlanesView } from './views/PlanesView.js';
 import { Login } from './components/Login.js';
-import { IconChef, IconSettings, IconWallet } from './components/icons.js';
+import { Cabecera } from './components/Cabecera.js';
+import { IconHeart, IconHome, IconPot, IconWallet } from './components/icons.js';
+import { NavCtx } from './nav.js';
+import type { NavValue, Tab } from './nav.js';
 import { sincronizarGoogle } from './lib/googleClient.js';
 
 /** No merece la pena sincronizar mas a menudo que esto al abrir la app. */
@@ -43,88 +48,106 @@ function useSyncAlAbrir(): string[] {
   return caducados;
 }
 
-type Tab = 'gastos' | 'cocina' | 'ajustes';
-
-const TABS: { id: Tab; label: string; title: string; icon: ReactNode }[] = [
-  { id: 'gastos', label: 'Gastos', title: 'Gastos', icon: <IconWallet /> },
-  { id: 'cocina', label: 'Cocina', title: 'Cocina', icon: <IconChef /> },
-  { id: 'ajustes', label: 'Ajustes', title: 'Ajustes', icon: <IconSettings /> },
+const TABS: { id: Tab; label: string; icon: ReactNode }[] = [
+  { id: 'inicio', label: 'Inicio', icon: <IconHome /> },
+  { id: 'cocina', label: 'Cocina', icon: <IconPot /> },
+  { id: 'planes', label: 'Planes', icon: <IconHeart /> },
+  { id: 'gastos', label: 'Gastos', icon: <IconWallet /> },
 ];
 
-function SyncBadge() {
-  const { sync } = useStore();
-  const texto: Record<typeof sync, string | null> = {
-    local: null,
-    cargando: 'cargando',
-    guardando: 'guardando',
-    ok: 'en sync',
-    error: 'sin sync',
-    'sin-sesion': 'local',
-  };
-  const label = texto[sync];
-  if (!label) return null;
-  const color =
-    sync === 'ok' ? 'var(--green)' : sync === 'error' ? 'var(--danger)' : 'var(--muted)';
-  return (
-    <span className="sync-badge">
-      <span className="dot" style={{ ['--chip-color' as string]: color }} />
-      {label}
-    </span>
-  );
-}
+type Vista = Tab | 'ajustes';
+
+const CLAVE_COCINA = 'recetario:cocina';
 
 function Shell() {
   const { sync, data } = useStore();
   const caducados = useSyncAlAbrir();
-  const [tab, setTab] = useState<Tab>('gastos');
+  const [vista, setVista] = useState<Vista>('inicio');
   const [saltarLogin, setSaltarLogin] = useState(false);
+
+  const nav = useMemo<NavValue>(
+    () => ({
+      irA: (tab, seccion) => {
+        if (tab === 'cocina' && seccion) {
+          try {
+            localStorage.setItem(CLAVE_COCINA, seccion);
+          } catch {
+            // Modo privado: se abre en la ultima seccion que hubiera.
+          }
+        }
+        setVista(tab);
+        window.scrollTo({ top: 0 });
+      },
+      abrirAjustes: () => setVista('ajustes'),
+    }),
+    [],
+  );
 
   if (sync === 'sin-sesion' && !saltarLogin) {
     return <Login onSkip={() => setSaltarLogin(true)} />;
   }
 
-  const actual = TABS.find((t) => t.id === tab)!;
-
   return (
-    <div className="app">
-      <header className="topbar">
-        <span style={{ color: 'var(--accent)', display: 'flex' }}>
-          {actual.icon}
-        </span>
-        <h1>{actual.title}</h1>
-        <SyncBadge />
-      </header>
+    <NavCtx.Provider value={nav}>
+      <div className="app">
+        {caducados.length > 0 && vista !== 'ajustes' && (
+          <div className="banner banner-error row" style={{ margin: '12px 20px 0', gap: 10 }}>
+            <span className="grow">
+              El permiso de Google de{' '}
+              <strong>
+                {caducados.map((id) => data.people.find((p) => p.id === id)?.name ?? id).join(' y ')}
+              </strong>{' '}
+              ha caducado.
+            </span>
+            <button className="btn btn-sm" onClick={nav.abrirAjustes}>
+              Reconectar
+            </button>
+          </div>
+        )}
 
-      {caducados.length > 0 && tab !== 'ajustes' && (
-        <div className="banner banner-error row" style={{ margin: '12px 16px 0', gap: 10 }}>
-          <span className="grow">
-            El permiso de Google de{' '}
-            <strong>
-              {caducados.map((id) => data.people.find((p) => p.id === id)?.name ?? id).join(' y ')}
-            </strong>{' '}
-            ha caducado.
-          </span>
-          <button className="btn btn-sm" onClick={() => setTab('ajustes')}>
-            Reconectar
-          </button>
-        </div>
-      )}
+        <main>
+          {vista === 'inicio' && <InicioView />}
+          {vista === 'cocina' && (
+            <>
+              <Cabecera titulo={<>Nuestra <em>cocina</em></>} />
+              <CocinaView />
+            </>
+          )}
+          {vista === 'planes' && <PlanesView />}
+          {vista === 'gastos' && (
+            <>
+              <Cabecera titulo={<>Las <em>cuentas</em></>} />
+              <GastosView />
+            </>
+          )}
+          {vista === 'ajustes' && (
+            <>
+              <Cabecera titulo={<><em>Ajustes</em></>}>
+                <button type="button" className="btn btn-sm" onClick={() => setVista('inicio')}>
+                  Volver
+                </button>
+              </Cabecera>
+              <DataView />
+            </>
+          )}
+        </main>
 
-      <main>
-        {tab === 'gastos' && <GastosView />}
-        {tab === 'cocina' && <CocinaView />}
-        {tab === 'ajustes' && <DataView />}
-      </main>
-
-      <nav className="nav" style={{ gridTemplateColumns: `repeat(${TABS.length}, 1fr)` }}>
-        {TABS.map((t) => (
-          <button key={t.id} aria-current={tab === t.id} onClick={() => setTab(t.id)}>
-            {t.icon}
-            {t.label}
-          </button>
-        ))}
-      </nav>
-    </div>
+        <nav className="nav" aria-label="Navegación principal">
+          {TABS.map((t) => (
+            <button
+              key={t.id}
+              type="button"
+              data-tab={t.id}
+              aria-label={t.label}
+              aria-current={vista === t.id}
+              onClick={() => nav.irA(t.id)}
+            >
+              {t.icon}
+            </button>
+          ))}
+        </nav>
+      </div>
+    </NavCtx.Provider>
   );
 }
 

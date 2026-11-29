@@ -426,5 +426,5 @@ Notas de implementación:
 - **Funciona sin cobertura.** `public/sw.js` precachea el HTML y los ficheros que
   este declara, así que la app abre en el súper sin señal. El HTML va
   *network-first*, para que una versión nueva entre siempre que haya red.
-- **Tipografías auto-alojadas** en `public/fonts`: sin peticiones a terceros y
+- **Tipografías auto-alojadas** en fontsource (Fraunces y Manrope): sin peticiones a terceros y
   legibles aunque no haya red en el supermercado.

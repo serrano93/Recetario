@@ -115,7 +115,7 @@ function parsePerson(v: unknown, i: number): Person | null {
   return {
     id: asString(v.id).trim() || newId('p'),
     name,
-    color: asString(v.color).trim() || (i === 0 ? '#e07a5f' : '#3d8f8f'),
+    color: asString(v.color).trim() || (i === 0 ? '#3a4425' : '#b4532f'),
   };
 }
 
@@ -447,8 +447,8 @@ export function sanitizePartial(
 
 export function defaultPeople(): Person[] {
   return [
-    { id: 'javi', name: 'Javi', color: '#e07a5f' },
-    { id: 'andrea', name: 'Andrea', color: '#3d8f8f' },
+    { id: 'javi', name: 'Javi', color: '#3a4425' },
+    { id: 'andrea', name: 'Andrea', color: '#b4532f' },
   ];
 }
 

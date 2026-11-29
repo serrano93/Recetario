@@ -43,6 +43,18 @@ async function precachear() {
   ]);
   for (const m of html.matchAll(/(?:src|href)="(\/(?:assets|fonts)\/[^"]+)"/g)) urls.add(m[1]);
 
+  // Las fuentes no salen en el HTML sino dentro del CSS. Se guardan solo las
+  // del subconjunto latin (cubre el castellano): el resto no se pediria nunca.
+  const hojas = [...urls].filter((u) => u.endsWith('.css'));
+  for (const hoja of hojas) {
+    try {
+      const css = await (await fetch(hoja)).text();
+      for (const m of css.matchAll(/url\((\/assets\/[^)]+-latin-(?!ext)[^)]+\.woff2)\)/g)) urls.add(m[1]);
+    } catch {
+      // Sin la fuente la app se lee igual con la del sistema.
+    }
+  }
+
   const assets = await caches.open(ASSETS);
   // Con allSettled un fichero que falle no tumba la instalacion entera.
   await Promise.allSettled([...urls].map((u) => assets.add(u)));

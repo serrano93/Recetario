@@ -1,6 +1,5 @@
 import { useState } from 'react';
 import { signIn } from '../lib/servidor.js';
-import { IconChef } from './icons.js';
 
 /** Recuerda quien entro la ultima vez en este movil, para no teclearlo cada dia. */
 const ULTIMO_NOMBRE = 'recetario:ultimo-nombre';
@@ -32,60 +31,65 @@ export function Login({ onSkip }: { onSkip: () => void }) {
   };
 
   return (
-    <div className="center-screen">
+    <div className="bienvenida">
+      <span className="bv-circulo bv-circulo-grande" aria-hidden="true" />
+      <span className="bv-circulo bv-circulo-pequeno" aria-hidden="true" />
+      <span className="bv-circulo bv-circulo-aro" aria-hidden="true" />
+
+      <div className="bv-marca">
+        <img src="/icon-192.png" alt="" width={44} height={44} />
+        <span>Laif</span>
+      </div>
+
+      <div className="bv-texto">
+        <span className="eyebrow">Para los dos</span>
+        <h1 className="display">
+          Lo que cocináis, lo que soñáis, <em>juntos</em>.
+        </h1>
+        <p>Recetas para la semana, planes para el finde y las cuentas claras.</p>
+      </div>
+
       <form
-        className="card"
-        style={{ padding: 24, maxWidth: 380, width: '100%' }}
+        className="bv-form"
         onSubmit={(e) => {
           e.preventDefault();
           void entrar();
         }}
       >
-        <div className="row" style={{ marginBottom: 14, color: 'var(--accent)' }}>
-          <IconChef size={28} />
-          <h1 style={{ fontSize: '1.3rem' }}>Laif</h1>
+        <div className="field">
+          <label htmlFor="nombre">Quién eres</label>
+          <input
+            id="nombre"
+            className="input"
+            autoComplete="username"
+            autoCapitalize="words"
+            placeholder="Andrea o Javier"
+            value={nombre}
+            onChange={(e) => setNombre(e.target.value)}
+          />
         </div>
 
-        <p className="small muted" style={{ marginTop: 0 }}>
-          Entra para compartir recetas, calendario y compra con la otra persona.
-        </p>
-
-        <div className="stack">
-          <div className="field">
-            <label htmlFor="nombre">Quién eres</label>
-            <input
-              id="nombre"
-              className="input"
-              autoComplete="username"
-              autoCapitalize="words"
-              placeholder="Andrea o Javier"
-              value={nombre}
-              onChange={(e) => setNombre(e.target.value)}
-            />
-          </div>
-
-          <div className="field">
-            <label htmlFor="password">Contraseña</label>
-            <input
-              id="password"
-              className="input"
-              type="password"
-              autoComplete="current-password"
-              value={password}
-              onChange={(e) => setPassword(e.target.value)}
-            />
-          </div>
-
-          <button className="btn btn-primary btn-block" type="submit" disabled={!puedeEntrar}>
-            {entrando ? 'Entrando...' : 'Entrar'}
-          </button>
-
-          {error && <div className="banner banner-error">{error}</div>}
-
-          <button className="btn btn-ghost btn-block" type="button" onClick={onSkip}>
-            Usar solo en este móvil
-          </button>
+        <div className="field">
+          <label htmlFor="password">Contraseña</label>
+          <input
+            id="password"
+            className="input"
+            type="password"
+            autoComplete="current-password"
+            value={password}
+            onChange={(e) => setPassword(e.target.value)}
+          />
         </div>
+
+        <button className="btn btn-lg bv-entrar" type="submit" disabled={!puedeEntrar}>
+          {entrando ? 'Entrando...' : 'Entrar'}
+        </button>
+
+        {error && <div className="banner banner-error">{error}</div>}
+
+        <button className="bv-saltar" type="button" onClick={onSkip}>
+          Usar solo en este móvil
+        </button>
       </form>
     </div>
   );
