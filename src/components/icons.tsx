@@ -179,3 +179,12 @@ export const IconSparkle = ({ size = 22 }: P) => (
     <path d="M12 3v3M12 18v3M3 12h3M18 12h3M5.6 5.6l2.1 2.1M16.3 16.3l2.1 2.1M5.6 18.4l2.1-2.1M16.3 7.7l2.1-2.1" />
   </svg>
 );
+
+/** Escoba: la pestaña Casa. */
+export const IconBroom = ({ size = 22 }: P) => (
+  <svg {...base(size)} aria-hidden="true">
+    <path d="M19 3l-6.5 6.5" />
+    <path d="M10.5 8.5l5 5-2 2c-1.6 1.6-4.4 2.4-7.5 2.5L4 20l.1-2c.1-3.1.9-5.9 2.5-7.5z" />
+    <path d="M7.5 14.5L5 17" />
+  </svg>
+);

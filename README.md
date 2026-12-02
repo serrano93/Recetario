@@ -18,6 +18,11 @@ con horarios flexibles.
 - **Ajustes** — copiar el recetario para dárselo a una IA y pegar su respuesta,
   copias de seguridad, despensa, Google Calendar y sesión.
 
+- **Casa** — la quinta pestaña: el calendario semanal de la limpieza en pareja.
+  Cada tarea hecha se tiñe del color de quien la hizo y el otro le puede dar las
+  gracias; una barra única enseña el reparto de la semana (objetivo 45–55 %).
+  Detalles, modelo de datos, prompts de IA y arquitectura en [`docs/casa.md`](docs/casa.md).
+
 ## Gastos (las cuentas de la casa)
 
 Cada gasto apunta **quién puso el dinero** (Javi, Andrea o la cuenta conjunta)

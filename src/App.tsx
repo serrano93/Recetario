@@ -6,10 +6,11 @@ import { GastosView } from './views/GastosView.js';
 import { DataView } from './views/DataView.js';
 import { InicioView } from './views/InicioView.js';
 import { PlanesView } from './views/PlanesView.js';
+import { CasaView } from './views/CasaView.js';
 import { Login } from './components/Login.js';
 import { Cabecera } from './components/Cabecera.js';
 import { MenuAsistente } from './components/MenuAsistente.js';
-import { IconHeart, IconHome, IconPot, IconWallet } from './components/icons.js';
+import { IconBroom, IconHeart, IconHome, IconPot, IconWallet } from './components/icons.js';
 import { NavCtx } from './nav.js';
 import type { NavValue, Tab } from './nav.js';
 import { sincronizarGoogle } from './lib/googleClient.js';
@@ -54,6 +55,7 @@ const TABS: { id: Tab; label: string; icon: ReactNode }[] = [
   { id: 'cocina', label: 'Cocina', icon: <IconPot /> },
   { id: 'planes', label: 'Planes', icon: <IconHeart /> },
   { id: 'gastos', label: 'Gastos', icon: <IconWallet /> },
+  { id: 'casa', label: 'Casa', icon: <IconBroom /> },
 ];
 
 type Vista = Tab | 'ajustes';
@@ -117,6 +119,7 @@ function Shell() {
             </>
           )}
           {vista === 'planes' && <PlanesView />}
+          {vista === 'casa' && <CasaView />}
           {vista === 'gastos' && (
             <>
               <Cabecera titulo={<>Las <em>cuentas</em></>} />

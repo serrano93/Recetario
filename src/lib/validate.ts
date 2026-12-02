@@ -1,6 +1,12 @@
-import { COLORES_PROYECTO, CURRENT_VERSION, SLOTS, TIPOS_PROYECTO } from '../types.js';
+import { CADENCIAS_CASA, COLORES_PROYECTO, CURRENT_VERSION, SLOTS, TIPOS_PROYECTO, ZONAS_CASA } from '../types.js';
 import type {
   AjustesGoogle,
+  CanjeCasa,
+  CronicaCasa,
+  PerezaCasa,
+  RecompensaCasa,
+  RegistroCasa,
+  TareaCasa,
   AppData,
   Gasto,
   Ingredient,
@@ -422,6 +428,131 @@ export function parsePieza(v: unknown, peopleIds: Set<string>): Pieza | null {
   };
 }
 
+/* --- Casa ----------------------------------------------------------------- */
+
+/** 1,2 -> 1; 1,6 -> 1,5; 3 -> 2. Cualquier numero cae en el escalon mas cercano. */
+export function asPereza(v: unknown): PerezaCasa {
+  const n = asNumber(v) ?? 1;
+  if (n >= 1.75) return 2;
+  if (n >= 1.25) return 1.5;
+  return 1;
+}
+
+function asMinutos(v: unknown, fallback: number): number {
+  const n = asNumber(v);
+  return n !== undefined && n > 0 ? Math.min(Math.round(n), 600) : fallback;
+}
+
+export function parseTareaCasa(v: unknown): TareaCasa | null {
+  if (!isRecord(v)) return null;
+  const nombre = corto(v.nombre ?? v.titulo ?? v.name, 120);
+  if (!nombre) return null;
+  const cadencia = CADENCIAS_CASA.find((c) => c === v.cadencia) ?? 'semanal';
+  const dias = asNumber(v.cadaDias);
+  const cadaDias = cadencia === 'diaria' ? 1 : cadencia === 'semanal' ? 7 : dias && dias >= 2 ? Math.min(Math.round(dias), 365) : 30;
+  return {
+    id: asString(v.id).trim() || newId('tc'),
+    nombre,
+    zona: ZONAS_CASA.find((z) => z === v.zona) ?? 'general',
+    minutos: asMinutos(v.minutos, 10),
+    pereza: asPereza(v.pereza),
+    cadencia,
+    cadaDias,
+    pausada: v.pausada === true ? true : undefined,
+    updatedAt: asString(v.updatedAt) || undefined,
+  };
+}
+
+function parseKudos(v: unknown, peopleIds: Set<string>): Record<string, string> | undefined {
+  if (!isRecord(v)) return undefined;
+  const out: Record<string, string> = {};
+  for (const [k, at] of Object.entries(v)) {
+    // '' = gracias retiradas. Se guarda (no se borra la clave) para que la fusion no las resucite.
+    if (peopleIds.has(k) && typeof at === 'string') out[k] = at;
+  }
+  return Object.keys(out).length ? out : undefined;
+}
+
+export function parseRegistroCasa(v: unknown, peopleIds: Set<string>): RegistroCasa | null {
+  if (!isRecord(v)) return null;
+  const titulo = corto(v.titulo ?? v.nombre, 120);
+  const fecha = asString(v.fecha);
+  if (!titulo || !ISO_RE.test(fecha)) return null;
+  const hechoPor = asString(v.hechoPor).trim();
+  const hechoEn = asString(v.hechoEn).trim();
+  const hecho = peopleIds.has(hechoPor);
+  return {
+    id: asString(v.id).trim() || newId('rc'),
+    tareaId: corto(v.tareaId, 80),
+    titulo,
+    zona: ZONAS_CASA.find((z) => z === v.zona) ?? 'general',
+    fecha,
+    minutos: asMinutos(v.minutos, 10),
+    pereza: asPereza(v.pereza),
+    para: peopleIds.has(asString(v.para)) ? asString(v.para) : undefined,
+    hechoPor: hecho ? hechoPor : undefined,
+    hechoEn: hecho && !Number.isNaN(Date.parse(hechoEn)) ? hechoEn : hecho ? `${fecha}T12:00:00.000Z` : undefined,
+    extra: v.extra === true ? true : undefined,
+    kudos: parseKudos(v.kudos, peopleIds),
+    updatedAt: asString(v.updatedAt) || undefined,
+  };
+}
+
+export function parseRecompensaCasa(v: unknown): RecompensaCasa | null {
+  if (!isRecord(v)) return null;
+  const titulo = corto(v.titulo, 80);
+  const coste = asNumber(v.coste);
+  if (!titulo || coste === undefined || coste <= 0) return null;
+  return {
+    id: asString(v.id).trim() || newId('rw'),
+    titulo,
+    coste: Math.round(coste),
+    emoji: corto(v.emoji, 8),
+    updatedAt: asString(v.updatedAt) || undefined,
+  };
+}
+
+export function parseCanjeCasa(v: unknown, peopleIds: Set<string>): CanjeCasa | null {
+  if (!isRecord(v)) return null;
+  const quien = asString(v.quien).trim();
+  const titulo = corto(v.titulo, 80);
+  const coste = asNumber(v.coste);
+  const fecha = asString(v.fecha);
+  if (!peopleIds.has(quien) || !titulo || coste === undefined || !ISO_RE.test(fecha)) return null;
+  return {
+    id: asString(v.id).trim() || newId('cj'),
+    recompensaId: asString(v.recompensaId).trim(),
+    titulo,
+    coste: Math.max(0, Math.round(coste)),
+    quien,
+    fecha,
+    usado: v.usado === true ? true : undefined,
+    updatedAt: asString(v.updatedAt) || undefined,
+  };
+}
+
+export function parseCronicaCasa(v: unknown, peopleIds: Set<string>): CronicaCasa | null {
+  if (!isRecord(v)) return null;
+  const semana = asString(v.semana);
+  const texto = corto(v.texto, 4000);
+  if (!ISO_RE.test(semana) || !texto) return null;
+  const destacados: Record<string, string> = {};
+  if (isRecord(v.destacados)) {
+    for (const [k, t] of Object.entries(v.destacados)) {
+      const d = corto(t, 400);
+      if (peopleIds.has(k) && d) destacados[k] = d;
+    }
+  }
+  return {
+    id: asString(v.id).trim() || `cr_${semana}`,
+    semana,
+    titulo: corto(v.titulo, 120) ?? 'La semana en casa',
+    texto,
+    destacados: Object.keys(destacados).length ? destacados : undefined,
+    updatedAt: asString(v.updatedAt) || undefined,
+  };
+}
+
 function parseTombstones(v: unknown): Tombstone[] {
   return asArray(v)
     .map((x) => {
@@ -491,6 +622,16 @@ export function sanitize(input: unknown): ValidationResult {
     .map((v) => parsePieza(v, peopleIds))
     .filter((x): x is Pieza => x !== null && idsProyecto.has(x.proyectoId));
 
+  const lista = <T,>(v: unknown, fn: (x: unknown) => T | null): T[] =>
+    asArray(v)
+      .map(fn)
+      .filter((x): x is T => x !== null);
+  const tareasCasa = lista(raw.tareasCasa, parseTareaCasa);
+  const registrosCasa = lista(raw.registrosCasa, (x) => parseRegistroCasa(x, peopleIds));
+  const recompensasCasa = lista(raw.recompensasCasa, parseRecompensaCasa);
+  const canjesCasa = lista(raw.canjesCasa, (x) => parseCanjeCasa(x, peopleIds));
+  const cronicasCasa = lista(raw.cronicasCasa, (x) => parseCronicaCasa(x, peopleIds));
+
   const gastosRaw = asArray(raw.gastos);
   const gastos = gastosRaw.map((v) => parseGasto(v, peopleIds)).filter((x): x is Gasto => x !== null);
   if (gastos.length < gastosRaw.length) {
@@ -511,6 +652,11 @@ export function sanitize(input: unknown): ValidationResult {
       compra,
       proyectos,
       piezas,
+      tareasCasa,
+      registrosCasa,
+      recompensasCasa,
+      canjesCasa,
+      cronicasCasa,
       gastos,
       porConfirmar: asArray(raw.porConfirmar)
         .map((v) => parseGasto(v, peopleIds))

@@ -1,0 +1,234 @@
+import { describe, expect, it } from 'vitest';
+import type { RegistroCasa, TareaCasa } from '../types.js';
+import {
+  alternarKudos,
+  balance,
+  CATALOGO_BASE,
+  completar,
+  ejemplo,
+  hoyNoLlego,
+  idSemanal,
+  lunesDe,
+  puntos,
+  radar,
+  repartir,
+  salud,
+  saldo,
+  semanaCasa,
+  vencimiento,
+} from './casa.js';
+import { defaultPeople } from './validate.js';
+import { merge } from './merge.js';
+import { sanitize } from './validate.js';
+
+const personas = defaultPeople();
+// Miercoles 2 de diciembre de 2026: la semana va del 30-nov al 6-dic.
+const HOY = '2026-12-02';
+const LUNES = '2026-11-30';
+
+const tarea = (id: string, extra: Partial<TareaCasa> = {}): TareaCasa => ({
+  id,
+  nombre: id,
+  zona: 'general',
+  minutos: 20,
+  pereza: 1,
+  cadencia: 'semanal',
+  cadaDias: 7,
+  ...extra,
+});
+
+const hecha = (tareaId: string, fecha: string, quien = 'javi', extra: Partial<RegistroCasa> = {}): RegistroCasa => ({
+  id: `r_${tareaId}_${fecha}`,
+  tareaId,
+  titulo: tareaId,
+  zona: 'general',
+  fecha,
+  minutos: 20,
+  pereza: 1,
+  hechoPor: quien,
+  hechoEn: `${fecha}T18:00:00`,
+  ...extra,
+});
+
+describe('puntos y semanas', () => {
+  it('puntos = minutos x pereza', () => {
+    expect(puntos(30, 2)).toBe(60);
+    expect(puntos(25, 1.5)).toBe(38);
+  });
+
+  it('la semana empieza en lunes, tambien desde un domingo', () => {
+    expect(lunesDe('2026-12-02')).toBe(LUNES);
+    expect(lunesDe('2026-12-06')).toBe(LUNES);
+    expect(lunesDe('2026-11-30')).toBe(LUNES);
+  });
+});
+
+describe('vencimiento (reseteo dinamico)', () => {
+  it('cuenta desde el dia real en que se hizo', () => {
+    const t = tarea('banos');
+    // Estaba para el martes pero se hizo el jueves: el siguiente, el jueves que viene.
+    const r = hecha('banos', '2026-11-24', 'javi', { hechoEn: '2026-11-26T20:00:00' });
+    expect(vencimiento(t, [r], HOY)).toBe('2026-12-03');
+  });
+
+  it('nunca hecha: toca hoy', () => {
+    expect(vencimiento(tarea('x'), [], HOY)).toBe(HOY);
+  });
+});
+
+describe('semanaCasa', () => {
+  it('pinta una diaria en cada dia de la semana', () => {
+    const s = semanaCasa({ tareas: [tarea('cama', { cadencia: 'diaria', cadaDias: 1 })], registros: [] }, LUNES, HOY);
+    expect(s.dias.map((d) => d.items.length)).toEqual([1, 1, 1, 1, 1, 1, 1]);
+    expect(s.dias[0].items[0].guardada).toBe(false);
+  });
+
+  it('una diaria hecha sustituye a la virtual de ese dia', () => {
+    const t = tarea('cama', { cadencia: 'diaria', cadaDias: 1 });
+    const r = hecha('cama', LUNES);
+    const s = semanaCasa({ tareas: [t], registros: [r] }, LUNES, HOY);
+    expect(s.dias[0].items).toHaveLength(1);
+    expect(s.dias[0].items[0].hechoPor).toBe('javi');
+    expect(s.dias[0].bonus).toBe(true);
+    expect(s.dias[1].bonus).toBe(false);
+  });
+
+  it('reparte las semanales sin amontonarlas y nunca en dias pasados', () => {
+    const tareas = ['a', 'b', 'c', 'd'].map((id) => tarea(id, { minutos: 30 }));
+    const s = semanaCasa({ tareas, registros: [] }, LUNES, HOY);
+    const fechas = s.porGuardar.map((r) => r.fecha);
+    expect(fechas.every((f) => f >= HOY)).toBe(true);
+    expect(new Set(fechas).size).toBe(4);
+    expect(s.porGuardar.map((r) => r.id)).toContain(idSemanal('a', LUNES));
+  });
+
+  it('no repite una semanal que ya tiene dia esta semana', () => {
+    const r: RegistroCasa = { ...hecha('a', '2026-12-04'), hechoPor: undefined, hechoEn: undefined };
+    const s = semanaCasa({ tareas: [tarea('a')], registros: [r] }, LUNES, HOY);
+    expect(s.porGuardar).toHaveLength(0);
+    expect(s.dias[4].items.map((i) => i.id)).toEqual([r.id]);
+  });
+
+  it('una semanal hecha hace poco no vuelve hasta la semana siguiente', () => {
+    const r = hecha('a', '2026-11-29');
+    const s = semanaCasa({ tareas: [tarea('a')], registros: [r] }, LUNES, HOY);
+    expect(s.porGuardar.map((x) => x.fecha)).toEqual(['2026-12-06']);
+    const s2 = semanaCasa({ tareas: [tarea('a')], registros: [{ ...r, fecha: '2026-11-29', hechoEn: '2026-11-30T09:00:00' }] }, LUNES, HOY);
+    // Hecha el lunes 30 pero apuntada en la semana anterior: vence el 7, fuera de esta semana.
+    expect(s2.porGuardar).toHaveLength(0);
+  });
+
+  it('las periodicas a 5 dias o menos salen como comodin', () => {
+    const horno = tarea('horno', { cadencia: 'periodica', cadaDias: 30 });
+    const lejos = tarea('campana', { cadencia: 'periodica', cadaDias: 90 });
+    const registros = [hecha('horno', '2026-11-05'), hecha('campana', '2026-11-20')];
+    const s = semanaCasa({ tareas: [horno, lejos], registros }, LUNES, HOY);
+    expect(s.comodines.map((c) => c.tareaId)).toEqual(['horno']);
+    expect(s.comodines[0].vence).toBe('2026-12-05');
+  });
+
+  it('en semanas pasadas no se inventa nada', () => {
+    const s = semanaCasa({ tareas: [tarea('a')], registros: [] }, '2026-11-23', HOY);
+    expect(s.porGuardar).toHaveLength(0);
+    expect(s.comodines).toHaveLength(0);
+  });
+});
+
+describe('repartir', () => {
+  it('a igualdad de carga, el dia que tocaba', () => {
+    const r = repartir([{ tarea: tarea('a'), vence: '2026-12-04' }], ['2026-12-02', '2026-12-03', '2026-12-04', '2026-12-05'], new Map());
+    expect(r[0].fecha).toBe('2026-12-04');
+  });
+
+  it('huye de un dia cargado', () => {
+    const carga = new Map([['2026-12-04', 90]]);
+    const r = repartir([{ tarea: tarea('a'), vence: '2026-12-04' }], ['2026-12-03', '2026-12-04', '2026-12-05'], carga);
+    expect(r[0].fecha).not.toBe('2026-12-04');
+  });
+});
+
+describe('balance', () => {
+  it('reparte el 100 % entre los dos y cuenta micro-tareas', () => {
+    const tareas = [tarea('cama', { cadencia: 'diaria', cadaDias: 1, minutos: 5 }), tarea('banos', { minutos: 30, pereza: 2 })];
+    const registros = [
+      hecha('cama', LUNES, 'andrea', { minutos: 5, id: 'rc_cama_' + LUNES }),
+      hecha('banos', '2026-12-01', 'javi', { minutos: 30, pereza: 2, kudos: { andrea: '2026-12-01T21:00:00' } }),
+    ];
+    const b = balance(semanaCasa({ tareas, registros }, LUNES, HOY), personas);
+    expect(b.total).toBe(65);
+    expect(b.aportes[0]).toMatchObject({ persona: 'javi', puntos: 60, micro: 0, kudos: 1 });
+    expect(b.aportes[1]).toMatchObject({ persona: 'andrea', puntos: 5, micro: 1 });
+    expect(b.equilibrado).toBe(false);
+  });
+
+  it('sin nada hecho la barra esta al 50 %', () => {
+    const b = balance(semanaCasa({ tareas: [], registros: [] }, LUNES, HOY), personas);
+    expect(b.fraccion).toBe(0.5);
+  });
+});
+
+describe('salud', () => {
+  it('resta lo que se quedo sin hacer en dias pasados', () => {
+    const tareas = [tarea('cama', { cadencia: 'diaria', cadaDias: 1 })];
+    const datos = { tareas, registros: [] };
+    // Lunes y martes sin hacer la cama: -4.
+    expect(salud(semanaCasa(datos, LUNES, HOY), datos, HOY)).toBe(96);
+  });
+
+  it('una periodica vencida resta por dia, con tope', () => {
+    const tareas = [tarea('horno', { cadencia: 'periodica', cadaDias: 30 })];
+    const datos = { tareas, registros: [hecha('horno', '2026-10-01')] };
+    expect(salud(semanaCasa(datos, LUNES, HOY), datos, HOY)).toBe(90);
+  });
+});
+
+describe('hoyNoLlego', () => {
+  it('mueve lo de hoy a los 3 dias siguientes, al mas ligero, y deja las diarias', () => {
+    const tareas = [
+      tarea('cama', { cadencia: 'diaria', cadaDias: 1 }),
+      tarea('fregar', { minutos: 30 }),
+      tarea('ropa', { minutos: 20 }),
+    ];
+    const pendiente = (id: string, fecha: string): RegistroCasa => ({ ...hecha(id, fecha), hechoPor: undefined, hechoEn: undefined, id: `p_${id}` });
+    const registros = [hecha('fregar', '2026-11-25'), hecha('ropa', '2026-11-25'), pendiente('fregar', HOY), pendiente('ropa', HOY)];
+    const movidas = hoyNoLlego({ tareas, registros }, HOY);
+    expect(movidas.map((r) => r.id).sort()).toEqual(['p_fregar', 'p_ropa']);
+    expect(movidas.every((r) => r.fecha > HOY && r.fecha <= '2026-12-05')).toBe(true);
+    expect(new Set(movidas.map((r) => r.fecha)).size).toBe(2);
+  });
+});
+
+describe('acciones', () => {
+  it('completar sella autor y hora; las gracias van y vienen', () => {
+    const r = completar(hecha('a', HOY, 'javi', { hechoPor: undefined, hechoEn: undefined }), 'andrea', new Date('2026-12-02T19:40:00'));
+    expect(r.hechoPor).toBe('andrea');
+    const k = alternarKudos(r, 'javi');
+    expect(k.kudos?.javi).toBeTruthy();
+    expect(alternarKudos(k, 'javi').kudos?.javi).toBe('');
+  });
+
+  it('las gracias de cada uno sobreviven a la fusion', () => {
+    const base = sanitize({}).data;
+    const r = hecha('a', HOY);
+    const local = { ...base, registrosCasa: [{ ...r, kudos: { andrea: 'x' }, updatedAt: '2026-12-02T10:00:00Z' }] };
+    const remoto = { ...base, registrosCasa: [{ ...r, kudos: { javi: 'y' }, updatedAt: '2026-12-02T11:00:00Z' }] };
+    expect(merge(local, remoto).registrosCasa?.[0].kudos).toEqual({ andrea: 'x', javi: 'y' });
+  });
+
+  it('el saldo de la tienda descuenta lo canjeado', () => {
+    const regs = [hecha('a', HOY, 'javi', { minutos: 30, pereza: 2 })];
+    expect(saldo(regs, [{ id: 'c', recompensaId: 'x', titulo: 'x', coste: 25, quien: 'javi', fecha: HOY }], 'javi')).toBe(35);
+  });
+});
+
+describe('datos de ejemplo', () => {
+  it('sobreviven al saneado y dan una semana con los dos colores', () => {
+    const e = ejemplo(HOY, personas);
+    const data = sanitize({ tareasCasa: e.tareas, registrosCasa: e.registros }).data;
+    expect(data.tareasCasa).toHaveLength(CATALOGO_BASE.length);
+    expect(data.registrosCasa).toHaveLength(e.registros.length);
+    const b = balance(semanaCasa(e, LUNES, HOY), personas);
+    expect(b.aportes.every((a) => a.puntos > 0)).toBe(true);
+    expect(radar(e, HOY).length).toBeGreaterThan(3);
+  });
+});

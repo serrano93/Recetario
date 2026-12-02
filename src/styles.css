@@ -2559,3 +2559,654 @@ select {
 .fila-texto {
   padding: 6px 0;
 }
+
+/* ---------------------------------------------------------------
+   Casa: calendario de la limpieza en pareja
+   --------------------------------------------------------------- */
+
+:root {
+  --casa-vacio: color-mix(in srgb, var(--on-ink) 18%, transparent);
+}
+
+.nav button[data-tab='casa'][aria-current='true'] {
+  background: var(--salvia);
+  color: var(--on-pastel);
+}
+
+.casa-panel {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  padding: 0 20px;
+}
+
+.casa-semana-nav {
+  gap: 6px;
+}
+
+.casa-flecha {
+  width: 40px;
+  height: 40px;
+  flex: none;
+  display: grid;
+  place-items: center;
+  border-radius: 50%;
+  border: 1px solid color-mix(in srgb, var(--on-ink) 25%, transparent);
+  background: none;
+  color: var(--on-ink);
+}
+
+.casa-rango {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  border: 0;
+  background: none;
+  color: var(--on-ink);
+  line-height: 1.2;
+}
+
+.casa-rango:disabled {
+  opacity: 1;
+  cursor: default;
+}
+
+.casa-rango .tiny {
+  color: color-mix(in srgb, var(--on-ink) 65%, transparent);
+}
+
+.casa-barra {
+  position: relative;
+  display: flex;
+  height: 14px;
+  border-radius: 999px;
+  overflow: hidden;
+  background: var(--casa-vacio);
+}
+
+.casa-barra.fina {
+  height: 8px;
+}
+
+.casa-barra > span {
+  display: block;
+  height: 100%;
+  transition: width 0.35s ease;
+}
+
+.casa-barra > span + span {
+  box-shadow: inset 2px 0 0 var(--ink);
+}
+
+/* La zona 45-55 %: un marco claro en el centro de la barra. */
+.casa-zona-eq {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  border-left: 1.5px dashed color-mix(in srgb, #fff 85%, transparent);
+  border-right: 1.5px dashed color-mix(in srgb, #fff 85%, transparent);
+  pointer-events: none;
+}
+
+.casa-salud,
+.casa-equilibrio {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.casa-equilibrio-leyenda .casa-ok,
+.casa-equilibrio-leyenda .casa-aviso {
+  padding: 2px 9px;
+  border-radius: 999px;
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+.casa-ok {
+  background: var(--salvia);
+  color: var(--on-pastel);
+}
+
+.casa-aviso {
+  background: var(--arcilla);
+  color: var(--on-pastel);
+}
+
+.casa-aportes {
+  display: flex;
+  justify-content: space-between;
+  gap: 10px;
+  color: color-mix(in srgb, var(--on-ink) 75%, transparent);
+}
+
+.casa-aportes > div:last-child {
+  text-align: right;
+}
+
+.casa-mini {
+  display: inline-grid;
+  place-items: center;
+  flex: none;
+  border-radius: 50%;
+  font-weight: 800;
+  line-height: 1;
+}
+
+.casa-acciones {
+  gap: 6px;
+}
+
+.casa-acciones .chip-toggle {
+  display: inline-flex;
+  gap: 5px;
+}
+
+.casa-yo {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  margin-right: auto;
+}
+
+.casa-yo button {
+  padding: 2px;
+  border: 2px solid transparent;
+  border-radius: 50%;
+  background: none;
+  opacity: 0.45;
+}
+
+.casa-yo button[aria-pressed='true'] {
+  border-color: var(--autor);
+  opacity: 1;
+}
+
+/* Tira de 7 dias: pegada arriba para poder soltar en cualquier dia. */
+.casa-tira {
+  position: sticky;
+  top: 0;
+  z-index: 12;
+  display: grid;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+  gap: 4px;
+  padding: 8px 0;
+  margin: -8px 0;
+  background: var(--bg);
+}
+
+.casa-tira-dia {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 1px;
+  padding: 6px 2px 7px;
+  border-radius: 14px;
+  border: 1px solid var(--border);
+  color: inherit;
+  text-decoration: none;
+  line-height: 1.15;
+  transition: background 0.12s, border-color 0.12s, transform 0.12s;
+}
+
+.casa-tira-dia[data-hoy] {
+  border-color: var(--ink);
+  border-width: 1.5px;
+}
+
+.casa-tira-dia[data-pasado] {
+  opacity: 0.6;
+}
+
+.casa-tira-letra {
+  font-size: 0.68rem;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  color: var(--muted);
+}
+
+.casa-tira-carga {
+  font-size: 0.68rem;
+  color: var(--muted);
+}
+
+.casa-tira-progreso {
+  width: 70%;
+  height: 3px;
+  border-radius: 2px;
+  background: var(--border);
+  overflow: hidden;
+}
+
+.casa-tira-progreso > span {
+  display: block;
+  height: 100%;
+  background: var(--primary);
+}
+
+.casa-tira-dia[data-valido] {
+  border-style: dashed;
+  border-color: var(--primary);
+}
+
+.casa-tira-dia[data-destino],
+.casa-dia[data-destino] {
+  background: var(--primary-soft);
+  border-color: var(--primary);
+  transform: scale(1.03);
+}
+
+.casa-semana {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.casa-dia {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 12px;
+  border-radius: 20px;
+  border: 1px solid var(--border);
+  scroll-margin-top: 90px;
+  transition: background 0.12s, border-color 0.12s;
+}
+
+.casa-dia[data-hoy] {
+  border: 1.5px solid var(--ink);
+}
+
+.casa-dia-cabeza {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.casa-dia-cabeza h3 {
+  font-size: 1.1rem;
+}
+
+.casa-libre {
+  margin: 0;
+  padding: 6px 0;
+}
+
+.casa-lista {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.casa-comodines {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 12px;
+  border-radius: 20px;
+  background: color-mix(in srgb, var(--arcilla) 22%, var(--bg));
+}
+
+.casa-comodines .section-title h2 {
+  font-size: 1.1rem;
+}
+
+/* --- Tarjeta --------------------------------------------------------- */
+
+.casa-tarjeta {
+  display: flex;
+  align-items: stretch;
+  gap: 4px;
+  min-height: 48px;
+  border-radius: 14px;
+  border: 1px solid var(--border-strong);
+  background: var(--surface);
+  overflow: hidden;
+}
+
+.casa-tarjeta[data-cadencia='diaria']:not(.hecha) {
+  border-style: dashed;
+}
+
+.casa-tarjeta[data-tarde] {
+  border-color: color-mix(in srgb, var(--accent) 55%, transparent);
+}
+
+.casa-tarjeta[data-arrastrando] {
+  opacity: 0.35;
+}
+
+.casa-tarjeta.hecha {
+  border-color: color-mix(in srgb, var(--autor) 40%, transparent);
+  background: color-mix(in srgb, var(--autor) 13%, var(--surface));
+  box-shadow: inset 4px 0 0 var(--autor);
+}
+
+.casa-cuerpo {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 2px;
+  padding: 8px 4px 8px 10px;
+  border: 0;
+  background: none;
+  color: inherit;
+  text-align: left;
+}
+
+.casa-titulo {
+  font-size: 0.88rem;
+  font-weight: 700;
+  line-height: 1.25;
+}
+
+.casa-tarjeta.hecha .casa-titulo {
+  text-decoration: line-through;
+  text-decoration-color: color-mix(in srgb, var(--autor) 55%, transparent);
+  text-decoration-thickness: 1.5px;
+}
+
+.casa-meta,
+.casa-sello {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  flex-wrap: wrap;
+  font-size: 0.72rem;
+  color: var(--muted);
+}
+
+.casa-sello {
+  color: color-mix(in srgb, var(--autor) 70%, var(--text));
+  font-weight: 700;
+}
+
+.casa-pts {
+  font-weight: 500;
+  color: var(--muted);
+}
+
+.casa-para {
+  display: inline-flex;
+}
+
+.casa-ultima {
+  font-size: 0.7rem;
+  color: var(--muted);
+  font-style: italic;
+}
+
+.casa-zona {
+  display: grid;
+  place-items: center;
+  width: 34px;
+  flex: none;
+  font-size: 0.95rem;
+}
+
+.casa-asa {
+  width: 34px;
+  flex: none;
+  display: grid;
+  place-items: center;
+  border: 0;
+  background: var(--surface-2);
+  color: var(--muted);
+  cursor: grab;
+  touch-action: none;
+}
+
+.casa-check,
+.casa-kudos {
+  width: 46px;
+  flex: none;
+  display: grid;
+  place-items: center;
+  border: 0;
+  background: none;
+  color: var(--muted);
+}
+
+.casa-check svg {
+  width: 26px;
+  height: 26px;
+  padding: 4px;
+  border-radius: 50%;
+  border: 1.5px solid var(--border-strong);
+}
+
+.casa-check:hover svg {
+  border-color: var(--primary);
+  color: var(--primary);
+}
+
+.casa-kudos {
+  color: var(--accent);
+}
+
+.casa-kudos[aria-pressed='true'] svg {
+  animation: casa-latido 0.35s ease;
+}
+
+.casa-kudos.recibidas {
+  opacity: 0.85;
+}
+
+@keyframes casa-latido {
+  50% {
+    transform: scale(1.35);
+  }
+}
+
+.casa-fantasma {
+  position: fixed;
+  z-index: 60;
+  transform: translate(-30%, -120%);
+  max-width: 230px;
+  padding: 8px 12px;
+  border-radius: 12px;
+  background: var(--ink);
+  color: var(--on-ink);
+  font-size: 0.82rem;
+  font-weight: 700;
+  box-shadow: 0 10px 24px rgba(18, 18, 18, 0.3);
+  pointer-events: none;
+}
+
+.casa-fantasma small {
+  font-weight: 500;
+  opacity: 0.8;
+}
+
+body.casa-arrastrando {
+  cursor: grabbing;
+  user-select: none;
+  -webkit-user-select: none;
+}
+
+/* --- Zonas y cronica ------------------------------------------------- */
+
+.casa-radar {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
+  gap: 8px;
+}
+
+.casa-zona-estado {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  padding: 10px 12px;
+  border-radius: 14px;
+  border: 1px solid var(--border);
+}
+
+.casa-zona-estado .grow {
+  display: flex;
+  flex-direction: column;
+  font-size: 0.85rem;
+}
+
+.casa-semaforo {
+  width: 12px;
+  height: 12px;
+  border-radius: 50%;
+  flex: none;
+}
+
+[data-frescura='verde'] .casa-semaforo {
+  background: #6f9a4a;
+}
+
+[data-frescura='amarillo'] .casa-semaforo {
+  background: #e0a63a;
+}
+
+[data-frescura='rojo'] .casa-semaforo {
+  background: var(--danger);
+}
+
+.casa-cronica {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 10px;
+  padding: 18px;
+}
+
+.casa-destacado {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  margin: 0;
+  padding: 8px 10px;
+  border-radius: 12px;
+  background: color-mix(in srgb, var(--autor) 12%, transparent);
+}
+
+.casa-fab {
+  width: auto;
+  padding: 0 18px 0 14px;
+  border-radius: 999px;
+  display: flex;
+  gap: 6px;
+  font-weight: 700;
+}
+
+/* --- Hojas ----------------------------------------------------------- */
+
+.casa-opciones {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.casa-opciones .chip-toggle:disabled {
+  opacity: 0.35;
+}
+
+.casa-separador {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.casa-separador::before,
+.casa-separador::after {
+  content: '';
+  flex: 1;
+  border-top: 1px solid var(--border);
+}
+
+.casa-hecha-por {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 12px;
+  border-radius: 14px;
+  background: color-mix(in srgb, var(--autor) 14%, transparent);
+}
+
+.casa-saldo {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 10px;
+  border-radius: 14px;
+  background: color-mix(in srgb, var(--autor) 12%, transparent);
+}
+
+.casa-recompensa {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 10px 0;
+  border-bottom: 1px dashed var(--border);
+}
+
+.casa-emoji {
+  font-size: 1.5rem;
+}
+
+/* En escritorio, las 7 columnas de lunes a domingo. */
+@media (min-width: 900px) {
+  .casa-semana {
+    display: grid;
+    grid-template-columns: repeat(7, minmax(0, 1fr));
+    gap: 8px;
+    align-items: start;
+  }
+
+  .casa-dia {
+    padding: 8px;
+    min-height: 220px;
+  }
+
+  .casa-dia-cabeza {
+    flex-direction: column;
+    gap: 0;
+  }
+
+  /* Columnas estrechas: el check y el corazon flotan arriba a la derecha. */
+  .casa-tarjeta {
+    position: relative;
+  }
+
+  .casa-cuerpo {
+    padding: 7px 26px 7px 7px;
+  }
+
+  .casa-titulo {
+    font-size: 0.78rem;
+  }
+
+  .casa-zona {
+    display: none;
+  }
+
+  .casa-asa {
+    width: 14px;
+  }
+
+  .casa-check,
+  .casa-kudos {
+    position: absolute;
+    top: 3px;
+    right: 2px;
+    width: 26px;
+    height: 26px;
+  }
+
+  .casa-check svg {
+    width: 22px;
+    height: 22px;
+    padding: 3px;
+  }
+
+  .casa-ultima {
+    display: none;
+  }
+}

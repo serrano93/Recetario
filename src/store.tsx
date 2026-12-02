@@ -172,6 +172,12 @@ export function StoreProvider({ children }: { children: ReactNode }) {
           ...next,
           gastos: prev.gastos ?? [],
           porConfirmar: prev.porConfirmar,
+          // La casa tampoco la edita la IA del recetario: se conserva igual.
+          tareasCasa: prev.tareasCasa,
+          registrosCasa: prev.registrosCasa,
+          recompensasCasa: prev.recompensasCasa,
+          canjesCasa: prev.canjesCasa,
+          cronicasCasa: prev.cronicasCasa,
           deleted: prev.deleted,
           updatedAt: new Date().toISOString(),
         },

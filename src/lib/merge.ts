@@ -1,4 +1,4 @@
-import type { AppData, Recipe, Tombstone } from '../types.js';
+import type { AppData, Recipe, RegistroCasa, Tombstone } from '../types.js';
 
 /**
  * Fusion de dos copias del recetario.
@@ -86,6 +86,12 @@ function combinarRecetas(gana: Recipe, pierde: Recipe): Recipe {
   return { ...gana, ratings: { ...pierde.ratings, ...(gana.ratings ?? {}) } };
 }
 
+/** Las gracias de cada uno son suyas, como las valoraciones: se unen por persona. */
+function combinarRegistros(gana: RegistroCasa, pierde: RegistroCasa): RegistroCasa {
+  if (!pierde.kudos) return gana;
+  return { ...gana, kudos: { ...pierde.kudos, ...(gana.kudos ?? {}) } };
+}
+
 const DIAS_LAPIDA = 30;
 
 /** Quita lapidas viejas: pasado un mes ya no hay copia por ahi que resucite nada. */
@@ -138,6 +144,11 @@ export function merge(local: AppData, remoto: AppData): AppData {
     compra: mezclarLista(local.compra, remoto.compra, mapa),
     proyectos: mezclarLista(local.proyectos ?? [], remoto.proyectos ?? [], mapa),
     piezas: mezclarLista(local.piezas ?? [], remoto.piezas ?? [], mapa),
+    tareasCasa: mezclarLista(local.tareasCasa ?? [], remoto.tareasCasa ?? [], mapa),
+    registrosCasa: mezclarLista(local.registrosCasa ?? [], remoto.registrosCasa ?? [], mapa, combinarRegistros),
+    recompensasCasa: mezclarLista(local.recompensasCasa ?? [], remoto.recompensasCasa ?? [], mapa),
+    canjesCasa: mezclarLista(local.canjesCasa ?? [], remoto.canjesCasa ?? [], mapa),
+    cronicasCasa: mezclarLista(local.cronicasCasa ?? [], remoto.cronicasCasa ?? [], mapa),
     gastos,
     porConfirmar,
     deleted: lapidas,

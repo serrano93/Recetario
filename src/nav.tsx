@@ -1,6 +1,6 @@
 import { createContext, useContext } from 'react';
 
-export type Tab = 'inicio' | 'cocina' | 'planes' | 'gastos';
+export type Tab = 'inicio' | 'cocina' | 'planes' | 'gastos' | 'casa';
 export type SeccionCocina = 'semana' | 'comidas' | 'compra';
 
 export interface NavValue {

@@ -273,6 +273,97 @@ export interface Pieza {
   updatedAt?: string;
 }
 
+/* --- Casa: limpieza y tareas del hogar ----------------------------------- */
+
+/** Diaria (se reinicia cada dia), semanal (ciclo de 7) o periodica (15, 30, 90 dias...). */
+export type CadenciaCasa = 'diaria' | 'semanal' | 'periodica';
+export type ZonaCasa = 'cocina' | 'banos' | 'salon' | 'dormitorio' | 'terraza' | 'mascotas' | 'general';
+/** Factor pereza: ligera (x1), media (x1,5), pesada u odiosa (x2). */
+export type PerezaCasa = 1 | 1.5 | 2;
+
+export const CADENCIAS_CASA: CadenciaCasa[] = ['diaria', 'semanal', 'periodica'];
+export const ZONAS_CASA: ZonaCasa[] = ['cocina', 'banos', 'salon', 'dormitorio', 'terraza', 'mascotas', 'general'];
+export const PEREZAS_CASA: PerezaCasa[] = [1, 1.5, 2];
+
+/** Una tarea del catalogo: lo que hay que hacer y cada cuanto. */
+export interface TareaCasa {
+  id: string;
+  nombre: string;
+  zona: ZonaCasa;
+  /** Minutos estimados. Puntos = minutos x pereza. */
+  minutos: number;
+  pereza: PerezaCasa;
+  cadencia: CadenciaCasa;
+  /** Dias del ciclo: 1 en las diarias, 7 en las semanales, 15/30/90 en las periodicas. */
+  cadaDias: number;
+  /** Pausada: no se planifica ni resta salud, pero conserva su historial. */
+  pausada?: boolean;
+  updatedAt?: string;
+}
+
+/**
+ * Una tarea en el calendario: planificada, movida y/o hecha. Tambien las
+ * "extra" que se apuntan sobre la marcha (sin `tareaId`).
+ *
+ * Los minutos, la pereza y el titulo se copian de la tarea al crearla: si
+ * mañana se cambia el catalogo, la semana pasada no se reescribe.
+ */
+export interface RegistroCasa {
+  id: string;
+  tareaId?: string;
+  titulo: string;
+  zona: ZonaCasa;
+  /** Dia del calendario (YYYY-MM-DD): donde esta planificada o donde se hizo. */
+  fecha: string;
+  minutos: number;
+  pereza: PerezaCasa;
+  /** A quien se la ha propuesto el planificador. Es una sugerencia: la puede hacer cualquiera. */
+  para?: PersonId;
+  /** Quien la hizo. Sin esto esta pendiente. */
+  hechoPor?: PersonId;
+  /** Momento real en que se hizo (ISO con hora). De aqui arranca el siguiente ciclo. */
+  hechoEn?: string;
+  /** Apuntada sobre la marcha con "+ Extra". */
+  extra?: boolean;
+  /** Gracias recibidas: quien las dio y cuando. Cada uno las suyas. */
+  kudos?: Record<PersonId, string>;
+  updatedAt?: string;
+}
+
+/** Comodin de la tienda: se paga con puntos propios. */
+export interface RecompensaCasa {
+  id: string;
+  titulo: string;
+  coste: number;
+  emoji?: string;
+  updatedAt?: string;
+}
+
+/** Un canje de la tienda. Resta puntos a quien lo hizo. */
+export interface CanjeCasa {
+  id: string;
+  recompensaId: string;
+  titulo: string;
+  coste: number;
+  quien: PersonId;
+  fecha: string;
+  /** Ya disfrutado. */
+  usado?: boolean;
+  updatedAt?: string;
+}
+
+/** Cronica dominical escrita por la IA. Una por semana (id = `cr_` + lunes). */
+export interface CronicaCasa {
+  id: string;
+  /** Lunes de la semana (YYYY-MM-DD). */
+  semana: string;
+  titulo: string;
+  texto: string;
+  /** Lo que la IA destaca de cada uno. */
+  destacados?: Record<PersonId, string>;
+  updatedAt?: string;
+}
+
 /**
  * Lapida de algo borrado.
  *
@@ -345,6 +436,15 @@ export interface AppData {
   proyectos?: Proyecto[];
   /** Lo que contiene cada plan. */
   piezas?: Pieza[];
+  /** Casa: catalogo de tareas de limpieza y mantenimiento. */
+  tareasCasa?: TareaCasa[];
+  /** Casa: tareas planificadas y hechas (con autor y hora). */
+  registrosCasa?: RegistroCasa[];
+  /** Casa: la tienda de comodines y lo canjeado. */
+  recompensasCasa?: RecompensaCasa[];
+  canjesCasa?: CanjeCasa[];
+  /** Casa: cronicas semanales de la IA. */
+  cronicasCasa?: CronicaCasa[];
   /** Ingredientes marcados como comprados (clave normalizada del ingrediente). */
   compradosIds: string[];
   /**
