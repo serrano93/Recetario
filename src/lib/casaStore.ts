@@ -88,6 +88,34 @@ export function useCasa() {
         mutar((d) => ({ ...d, registros: upsert(d.registros, regs.map((r) => sellar(soloRegistro(r)))) })),
       borrarRegistro: (id: string) => mutar((d) => ({ ...d, registros: d.registros.filter((r) => r.id !== id) }), [id]),
       guardarTareas: (tareas: TareaCasa[]) => mutar((d) => ({ ...d, tareas: upsert(d.tareas, tareas.map((x) => sellar(x))) })),
+      /**
+       * Edita una tarea del catalogo. Lo pendiente de hoy en adelante se pone al
+       * dia (nombre, minutos, pereza, zona); lo ya hecho no se toca.
+       */
+      editarTarea: (t: TareaCasa) =>
+        mutar((d) => {
+          const hoy = today();
+          const pendientes = d.registros
+            .filter((r) => r.tareaId === t.id && !r.hechoPor && r.fecha >= hoy)
+            .map((r) => sellar({ ...r, titulo: t.nombre, minutos: t.minutos, pereza: t.pereza, zona: t.zona }));
+          return { ...d, tareas: upsert(d.tareas, [sellar(t)]), registros: upsert(d.registros, pendientes) };
+        }),
+      /** Borra una tarea y lo que tenia pendiente. El historial de lo hecho se queda. */
+      borrarTarea: (id: string) => {
+        const pendientes = doc.registros.filter((r) => r.tareaId === id && !r.hechoPor).map((r) => r.id);
+        mutar(
+          (d) => ({
+            ...d,
+            tareas: d.tareas.filter((x) => x.id !== id),
+            registros: d.registros.filter((r) => !pendientes.includes(r.id)),
+          }),
+          [id, ...pendientes],
+        );
+      },
+      guardarRecompensa: (r: RecompensaCasa) =>
+        mutar((d) => ({ ...d, recompensas: upsert(d.recompensas.length ? d.recompensas : RECOMPENSAS_BASE, [sellar(r)]) })),
+      borrarRecompensa: (id: string) =>
+        mutar((d) => ({ ...d, recompensas: (d.recompensas.length ? d.recompensas : RECOMPENSAS_BASE).filter((x) => x.id !== id) }), [id]),
       empezarCatalogo: () => mutar((d) => ({ ...d, tareas: upsert(d.tareas, CATALOGO_BASE.map((x) => sellar(x))) })),
       canjear: (c: CanjeCasa) => mutar((d) => ({ ...d, canjes: [...d.canjes, sellar(c)] })),
       guardarCronica: (c: CronicaCasa) => mutar((d) => ({ ...d, cronicas: upsert(d.cronicas, [sellar(c)]) })),

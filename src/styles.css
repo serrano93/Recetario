@@ -3210,3 +3210,210 @@ body.casa-arrastrando {
     display: none;
   }
 }
+
+/* --- Casa: secciones, hoy, bitacora y catalogo --------------------- */
+
+.nav-punto {
+  position: absolute;
+  top: 9px;
+  right: 10px;
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+  background: var(--accent);
+  box-shadow: 0 0 0 2px var(--ink);
+}
+
+.casa-secciones {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 4px;
+  padding: 4px;
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--on-ink) 10%, transparent);
+}
+
+.casa-secciones button {
+  min-height: 38px;
+  border: 0;
+  border-radius: 999px;
+  background: none;
+  color: color-mix(in srgb, var(--on-ink) 75%, transparent);
+  font-size: 0.85rem;
+  font-weight: 700;
+}
+
+.casa-secciones button[aria-selected='true'] {
+  background: var(--on-ink);
+  color: var(--ink);
+}
+
+.casa-gracias {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 12px 14px;
+  border-radius: 18px;
+  background: var(--accent-soft);
+  border: 1px solid color-mix(in srgb, var(--accent) 35%, transparent);
+}
+
+.casa-gracias-corazon {
+  font-size: 1.5rem;
+  color: var(--accent);
+  animation: casa-latido 0.6s ease 2;
+}
+
+.casa-yo[hidden] {
+  display: none;
+}
+
+.casa-hoy-resumen {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.casa-hoy-resumen p {
+  font-size: 1.05rem;
+}
+
+.casa-hoy-puntos {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  align-items: flex-end;
+}
+
+.casa-hoy-puntos span {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-weight: 700;
+}
+
+.casa-bloque {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.casa-bloque .section-title h2,
+.casa-comodines .section-title h2 {
+  font-size: 1.1rem;
+}
+
+.casa-fila {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  padding: 10px 12px;
+  border-radius: 14px;
+  border: 1px solid var(--border);
+  background: var(--surface);
+  color: inherit;
+  text-align: left;
+}
+
+.casa-fila .grow {
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+  font-size: 0.9rem;
+}
+
+.casa-fila[data-pausada] {
+  opacity: 0.55;
+}
+
+.casa-emoji-sm {
+  font-size: 1.2rem;
+  width: 26px;
+  text-align: center;
+  flex: none;
+}
+
+.casa-bitacora-dia {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.casa-bitacora-cabeza {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 8px;
+  font-family: var(--font-display);
+}
+
+.casa-timeline {
+  list-style: none;
+  margin: 0;
+  padding: 0 0 0 4px;
+  display: flex;
+  flex-direction: column;
+  border-left: 2px solid var(--border);
+}
+
+.casa-timeline li {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 7px 0 7px 10px;
+  position: relative;
+}
+
+.casa-timeline li::before {
+  content: '';
+  position: absolute;
+  left: -8px;
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  background: var(--autor, var(--muted));
+  box-shadow: 0 0 0 2px var(--bg);
+}
+
+.casa-timeline li[data-tipo='gracias'] {
+  color: color-mix(in srgb, var(--accent) 70%, var(--text));
+}
+
+.casa-timeline li[data-tipo='gracias']::before {
+  background: var(--accent);
+}
+
+.casa-hora {
+  font-size: 0.72rem;
+  color: var(--muted);
+  width: 36px;
+  flex: none;
+  font-variant-numeric: tabular-nums;
+}
+
+.casa-puntos {
+  font-weight: 700;
+  color: var(--muted);
+  font-variant-numeric: tabular-nums;
+}
+
+.casa-chip-extra {
+  margin-left: 6px;
+  padding: 1px 7px;
+  font-size: 0.66rem;
+}
+
+.casa-cronica-pasada {
+  padding: 12px 14px;
+  border-radius: 16px;
+  border: 1px solid var(--border);
+}
+
+.casa-cronica-pasada summary {
+  cursor: pointer;
+}
+
+.casa-cronica-pasada p {
+  margin: 8px 0 0;
+}

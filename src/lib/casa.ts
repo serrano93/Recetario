@@ -390,8 +390,10 @@ export function balance(semana: SemanaCasa, personas: Person[]): Balance {
  */
 export function salud(semana: SemanaCasa, { tareas, registros }: DatosCasa, hoy: string): number {
   let resta = 0;
+  // Los dias anteriores al primer registro no cuentan: la casa aun no se llevaba aqui.
+  const inicio = registros.reduce((m, r) => (r.fecha < m ? r.fecha : m), hoy);
   for (const d of semana.dias) {
-    if (d.fecha >= hoy) continue;
+    if (d.fecha >= hoy || d.fecha < inicio) continue;
     for (const i of d.items) {
       if (i.hechoPor || i.cadencia === 'extra') continue;
       resta += i.cadencia === 'diaria' ? 2 : 4 * i.pereza;
@@ -604,4 +606,108 @@ export function ejemplo(hoy: string, personas: Person[]): DatosCasa & { canjes: 
     kudos: { [b]: en(ayer, '13:40') },
   });
   return { tareas, registros, canjes: [{ id: 'cj_ejemplo', recompensaId: 'rw_desayuno', titulo: 'Desayuno en la cama', coste: 180, quien: b, fecha: addDays(lunes, -2) }] };
+}
+
+/* --- Reparto entre personas sin IA -------------------------------------- */
+
+/**
+ * Propone quien hace cada tarea para que los puntos de la semana queden al
+ * 50 %: las mas pesadas primero, cada una para quien lleve menos y no este
+ * fuera ese dia. Es el plan de reserva cuando la IA no esta disponible.
+ */
+export function asignarPersonas(
+  regs: RegistroCasa[],
+  personas: { id: PersonId; fuera: string[] }[],
+  llevan: Record<PersonId, number>,
+): RegistroCasa[] {
+  if (personas.length === 0) return regs;
+  const cuenta = new Map(personas.map((p) => [p.id, llevan[p.id] ?? 0]));
+  const orden = [...regs].sort((a, b) => puntos(b.minutos, b.pereza) - puntos(a.minutos, a.pereza) || a.id.localeCompare(b.id));
+  const salida = new Map<string, RegistroCasa>();
+  for (const r of orden) {
+    const libres = personas.filter((p) => !p.fuera.includes(r.fecha));
+    const candidatas = libres.length ? libres : personas;
+    let mejor = candidatas[0];
+    for (const p of candidatas) if (cuenta.get(p.id)! < cuenta.get(mejor.id)!) mejor = p;
+    cuenta.set(mejor.id, cuenta.get(mejor.id)! + puntos(r.minutos, r.pereza));
+    salida.set(r.id, { ...r, para: mejor.id });
+  }
+  return regs.map((r) => salida.get(r.id)!);
+}
+
+/* --- Bitacora ------------------------------------------------------------ */
+
+export type TipoEntrada = 'hecha' | 'gracias' | 'canje';
+
+export interface EntradaBitacora {
+  clave: string;
+  tipo: TipoEntrada;
+  /** Instante ISO. */
+  instante: string;
+  /** Quien lo hizo (o quien dio las gracias, o quien canjeo). */
+  quien: PersonId;
+  /** A quien se le dieron las gracias. */
+  para?: PersonId;
+  texto: string;
+  puntos?: number;
+  extra?: boolean;
+  registroId?: string;
+}
+
+/** Quien hizo que y cuando, de lo mas reciente a lo mas antiguo, entre dos fechas (incluidas). */
+export function bitacora(registros: RegistroCasa[], canjes: CanjeCasa[], desde: string, hasta: string): EntradaBitacora[] {
+  const dentro = (instante: string) => {
+    const d = diaDe(instante);
+    return d >= desde && d <= hasta;
+  };
+  const salida: EntradaBitacora[] = [];
+  for (const r of registros) {
+    if (!r.hechoPor || !r.hechoEn) continue;
+    if (dentro(r.hechoEn)) {
+      salida.push({
+        clave: `h_${r.id}`,
+        tipo: 'hecha',
+        instante: r.hechoEn,
+        quien: r.hechoPor,
+        texto: r.titulo,
+        puntos: puntos(r.minutos, r.pereza),
+        extra: r.extra,
+        registroId: r.id,
+      });
+    }
+    for (const [de, at] of Object.entries(r.kudos ?? {})) {
+      if (!at || de === r.hechoPor || !dentro(at)) continue;
+      salida.push({ clave: `k_${r.id}_${de}`, tipo: 'gracias', instante: at, quien: de, para: r.hechoPor, texto: r.titulo, registroId: r.id });
+    }
+  }
+  for (const c of canjes) {
+    if (c.fecha < desde || c.fecha > hasta) continue;
+    // El canje solo guarda el dia: se coloca a mediodia para ordenarlo.
+    const d = fromISO(c.fecha);
+    d.setHours(12, 0, 0, 0);
+    salida.push({ clave: `c_${c.id}`, tipo: 'canje', instante: d.toISOString(), quien: c.quien, texto: c.titulo, puntos: -c.coste });
+  }
+  return salida.sort((a, b) => b.instante.localeCompare(a.instante) || a.clave.localeCompare(b.clave));
+}
+
+/* --- Gracias recibidas --------------------------------------------------- */
+
+export interface GraciaRecibida {
+  clave: string;
+  registroId: string;
+  titulo: string;
+  de: PersonId;
+  instante: string;
+}
+
+/** Las gracias que ha recibido `yo` despues de `desde` (ISO), la mas reciente primero. */
+export function graciasRecibidas(registros: RegistroCasa[], yo: PersonId, desde = ''): GraciaRecibida[] {
+  const salida: GraciaRecibida[] = [];
+  for (const r of registros) {
+    if (r.hechoPor !== yo) continue;
+    for (const [de, at] of Object.entries(r.kudos ?? {})) {
+      if (at && de !== yo && at > desde) salida.push({ clave: `${r.id}_${de}`, registroId: r.id, titulo: r.titulo, de, instante: at });
+    }
+  }
+  return salida.sort((a, b) => b.instante.localeCompare(a.instante));
 }

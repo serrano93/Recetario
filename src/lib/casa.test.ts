@@ -1,7 +1,11 @@
 import { describe, expect, it } from 'vitest';
 import type { RegistroCasa, TareaCasa } from '../types.js';
+import { trabajoDominical } from './casaDominical.js';
 import {
   alternarKudos,
+  asignarPersonas,
+  bitacora,
+  graciasRecibidas,
   balance,
   CATALOGO_BASE,
   completar,
@@ -170,9 +174,15 @@ describe('balance', () => {
 describe('salud', () => {
   it('resta lo que se quedo sin hacer en dias pasados', () => {
     const tareas = [tarea('cama', { cadencia: 'diaria', cadaDias: 1 })];
-    const datos = { tareas, registros: [] };
+    const datos = { tareas, registros: [hecha('cama', '2026-11-29')] };
     // Lunes y martes sin hacer la cama: -4.
     expect(salud(semanaCasa(datos, LUNES, HOY), datos, HOY)).toBe(96);
+  });
+
+  it('lo anterior a empezar a usar la casa no resta', () => {
+    const tareas = [tarea('cama', { cadencia: 'diaria', cadaDias: 1 })];
+    const datos = { tareas, registros: [] };
+    expect(salud(semanaCasa(datos, LUNES, HOY), datos, HOY)).toBe(100);
   });
 
   it('una periodica vencida resta por dia, con tope', () => {
@@ -230,5 +240,57 @@ describe('datos de ejemplo', () => {
     const b = balance(semanaCasa(e, LUNES, HOY), personas);
     expect(b.aportes.every((a) => a.puntos > 0)).toBe(true);
     expect(radar(e, HOY).length).toBeGreaterThan(3);
+  });
+});
+
+describe('asignarPersonas', () => {
+  it('equilibra puntos y respeta a quien esta fuera', () => {
+    const r = (id: string, fecha: string, minutos: number): RegistroCasa => ({ id, titulo: id, zona: 'general', fecha, minutos, pereza: 1 });
+    const out = asignarPersonas(
+      [r('a', '2026-12-03', 60), r('b', '2026-12-04', 30), r('c', '2026-12-04', 30)],
+      [{ id: 'javi', fuera: ['2026-12-03'] }, { id: 'andrea', fuera: [] }],
+      {},
+    );
+    expect(out.map((x) => x.para)).toEqual(['andrea', 'javi', 'javi']);
+  });
+});
+
+describe('bitacora y gracias', () => {
+  const regs: RegistroCasa[] = [
+    hecha('a', '2026-12-01', 'javi', { hechoEn: '2026-12-01T10:00:00', kudos: { andrea: '2026-12-01T12:00:00', javi: '2026-12-01T12:00:00' } }),
+    hecha('b', '2026-12-02', 'andrea', { hechoEn: '2026-12-02T09:00:00', kudos: { javi: '' } }),
+  ];
+
+  it('ordena hechas, gracias y canjes de lo mas reciente a lo mas antiguo', () => {
+    const b = bitacora(regs, [{ id: 'c', recompensaId: 'x', titulo: 'Masaje', coste: 50, quien: 'javi', fecha: '2026-11-25' }], '2026-11-20', '2026-12-02');
+    expect(b.map((e) => e.tipo)).toEqual(['hecha', 'gracias', 'hecha', 'canje']);
+    expect(b[1]).toMatchObject({ quien: 'andrea', para: 'javi' });
+  });
+
+  it('solo cuentan las gracias de otros, posteriores a la ultima vez que se miro', () => {
+    expect(graciasRecibidas(regs, 'javi').map((g) => g.de)).toEqual(['andrea']);
+    expect(graciasRecibidas(regs, 'javi', '2026-12-01T13:00:00')).toEqual([]);
+    expect(graciasRecibidas(regs, 'andrea')).toEqual([]);
+  });
+});
+
+describe('trabajoDominical', () => {
+  const data = (extra = {}) => ({ ...sanitize({}).data, tareasCasa: [tarea('a', { minutos: 30 }), tarea('b')], ...extra });
+
+  it('el domingo reparte la semana siguiente; si la IA falla, igual', async () => {
+    const ia = { planificar: async () => { throw new Error('sin saldo'); }, cronica: async () => null };
+    const r = await trabajoDominical(data(), '2026-12-06', ia);
+    expect(r.registros.map((x) => x.para).sort()).toEqual(['andrea', 'javi']);
+    expect(r.registros.every((x) => x.fecha >= '2026-12-07')).toBe(true);
+  });
+
+  it('usa lo que diga la IA cuando es valido', async () => {
+    const ia = {
+      planificar: async () => ({ asignaciones: [{ tareaId: idSemanal('a', '2026-12-07'), fecha: '2026-12-10', persona: 'andrea' }], resumen: '' }),
+      cronica: async () => null,
+    };
+    const r = await trabajoDominical(data(), '2026-12-06', ia);
+    expect(r.registros.find((x) => x.tareaId === 'a')).toMatchObject({ fecha: '2026-12-10', para: 'andrea' });
+    expect(r.registros.find((x) => x.tareaId === 'b')?.para).toBe('javi');
   });
 });

@@ -14,6 +14,7 @@ import { IconBroom, IconHeart, IconHome, IconPot, IconWallet } from './component
 import { NavCtx } from './nav.js';
 import type { NavValue, Tab } from './nav.js';
 import { sincronizarGoogle } from './lib/googleClient.js';
+import { useGraciasNuevas } from './lib/casaAvisos.js';
 
 /** No merece la pena sincronizar mas a menudo que esto al abrir la app. */
 const MINUTOS_ENTRE_SYNC = 30;
@@ -65,6 +66,8 @@ const CLAVE_COCINA = 'recetario:cocina';
 function Shell() {
   const { sync, data } = useStore();
   const caducados = useSyncAlAbrir();
+  // Siempre montado: avisa de las gracias aunque se este en otra pestaña.
+  const { nuevas: graciasNuevas } = useGraciasNuevas(true);
   const [vista, setVista] = useState<Vista>('inicio');
   const [saltarLogin, setSaltarLogin] = useState(false);
   const [asistente, setAsistente] = useState(false);
@@ -146,11 +149,12 @@ function Shell() {
               key={t.id}
               type="button"
               data-tab={t.id}
-              aria-label={t.label}
+              aria-label={t.id === 'casa' && graciasNuevas.length > 0 ? `${t.label}, gracias nuevas` : t.label}
               aria-current={vista === t.id}
               onClick={() => nav.irA(t.id)}
             >
               {t.icon}
+              {t.id === 'casa' && graciasNuevas.length > 0 && <span className="nav-punto" aria-hidden="true" />}
             </button>
           ))}
         </nav>

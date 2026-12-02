@@ -1,16 +1,21 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import type { PointerEvent as ReactPointerEvent } from 'react';
-import type { CronicaCasa, Person, PersonId } from '../types.js';
+import type { CronicaCasa, Person } from '../types.js';
 import { Cabecera } from '../components/Cabecera.js';
 import { IconBack, IconChevron, IconPlus, IconSparkle } from '../components/icons.js';
 import { Mini, Tarjeta } from '../components/casa/Tarjeta.js';
 import { ExtraSheet, TareaSheet, TiendaSheet } from '../components/casa/Hojas.js';
+import { HoyCasa } from '../components/casa/Hoy.js';
+import { BitacoraCasa } from '../components/casa/Bitacora.js';
+import { CatalogoCasa } from '../components/casa/Catalogo.js';
 import { useStore } from '../store.js';
 import { useCasa } from '../lib/casaStore.js';
 import { personaDe } from '../lib/historial.js';
-import { addDays, dayName, dayNumber, isBetween, monthName, today } from '../lib/dates.js';
+import { pedirPermisoAvisos, permisoAvisos, useGraciasNuevas, useYo } from '../lib/casaAvisos.js';
+import { addDays, dayName, dayNumber, monthName, rangeFrom, today } from '../lib/dates.js';
 import {
   alternarKudos,
+  asignarPersonas,
   balance,
   completar,
   deshacer,
@@ -23,36 +28,30 @@ import {
   radar,
   salud,
   semanaCasa,
-  sePuedeMover,
   soloRegistro,
   ultimaVez,
 } from '../lib/casa.js';
-import type { Balance, Instancia, SemanaCasa } from '../lib/casa.js';
+import type { Balance, Instancia } from '../lib/casa.js';
+import { aplicarPlan, peticionCronica, peticionPlan, porRepartir } from '../lib/casaDominical.js';
 import { escribirCronica, planificarSemana } from '../lib/casaCliente.js';
-import type { PeticionCronica } from '../lib/casaIA.js';
 
-const CLAVE_YO = 'recetario:casa-yo';
+type Seccion = 'hoy' | 'semana' | 'bitacora' | 'catalogo';
+const SECCIONES: { id: Seccion; texto: string }[] = [
+  { id: 'hoy', texto: 'Hoy' },
+  { id: 'semana', texto: 'Semana' },
+  { id: 'bitacora', texto: 'Bitácora' },
+  { id: 'catalogo', texto: 'Catálogo' },
+];
+const CLAVE_SECCION = 'recetario:casa-seccion';
 const MAYUS = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
 
-function leerYo(): string | null {
+function leerSeccion(): Seccion {
   try {
-    return localStorage.getItem(CLAVE_YO);
+    const s = localStorage.getItem(CLAVE_SECCION);
+    return SECCIONES.some((x) => x.id === s) ? (s as Seccion) : 'hoy';
   } catch {
-    return null;
+    return 'hoy';
   }
-}
-
-/** Días en que alguien está fuera todo el día (un viaje bloquea comida y cena). */
-function fuera(eventos: { people: PersonId[]; from: string; to: string; blocks: string[] }[], persona: PersonId, dias: string[]): string[] {
-  return dias.filter((d) =>
-    eventos.some(
-      (e) =>
-        isBetween(d, e.from, e.to) &&
-        (e.people.length === 0 || e.people.includes(persona)) &&
-        e.blocks.includes('comida') &&
-        e.blocks.includes('cena'),
-    ),
-  );
 }
 
 /** Barra única del 100 % repartida entre los dos, con la zona de equilibrio marcada. */
@@ -72,11 +71,7 @@ function BarraEquilibrio({ bal, personas }: { bal: Balance; personas: Person[] }
           {100 - pa}% <strong>{b?.name}</strong>
         </span>
       </div>
-      <div
-        className="casa-barra"
-        role="img"
-        aria-label={`Contribución de la semana: ${a?.name} ${pa} %, ${b?.name} ${100 - pa} %`}
-      >
+      <div className="casa-barra" role="img" aria-label={`Contribución de la semana: ${a?.name} ${pa} %, ${b?.name} ${100 - pa} %`}>
         <span style={{ width: `${pa}%`, background: bal.total ? a?.color : 'var(--casa-vacio)' }} />
         <span style={{ width: `${100 - pa}%`, background: bal.total ? b?.color : 'var(--casa-vacio)' }} />
         <i className="casa-zona-eq" style={{ left: `${EQUILIBRIO.min * 100}%`, width: `${(EQUILIBRIO.max - EQUILIBRIO.min) * 100}%` }} />
@@ -103,6 +98,7 @@ function BarraSalud({ valor, bonus }: { valor: number; bonus: number }) {
       <div className="row tiny">
         <span className="grow">
           Salud de la casa <strong>{valor}%</strong>
+          {valor > 80 ? ' · premio a la vista' : ''}
         </span>
         {bonus > 0 && <span>🎉 +{bonus} equipo</span>}
       </div>
@@ -113,79 +109,56 @@ function BarraSalud({ valor, bonus }: { valor: number; bonus: number }) {
   );
 }
 
-/** Lo que se le pasa al cronista: números y cosas concretas, nada inventado. */
-function peticionCronica(semana: SemanaCasa, bal: Balance, personas: Person[], saludFinal: number): PeticionCronica {
-  const hechos = semana.dias.flatMap((d) => d.items).filter((i) => i.hechoPor);
-  return {
-    lunes: semana.lunes,
-    salud: saludFinal,
-    diasBonus: bal.diasBonus,
-    personas: bal.aportes.map((a) => {
-      const suyos = hechos.filter((i) => i.hechoPor === a.persona);
-      const constancia = new Map<string, number>();
-      for (const i of suyos.filter((x) => x.cadencia === 'diaria')) constancia.set(i.titulo, (constancia.get(i.titulo) ?? 0) + 1);
-      return {
-        id: a.persona,
-        nombre: personas.find((p) => p.id === a.persona)?.name ?? a.persona,
-        puntos: a.puntos,
-        minutos: a.minutos,
-        micro: a.micro,
-        tareas: a.tareas,
-        kudosRecibidos: a.kudos,
-        destacadas: suyos
-          .filter((i) => i.cadencia !== 'diaria' && i.cadencia !== 'extra')
-          .sort((x, y) => y.puntos - x.puntos)
-          .slice(0, 4)
-          .map((i) => `${i.titulo} (${dayName(i.fecha)}, ${i.puntos} pts)`),
-        constancia: [...constancia].map(([t, n]) => `${t}: ${n} de 7 días`),
-        extras: suyos.filter((i) => i.cadencia === 'extra').map((i) => i.titulo),
-      };
-    }),
-  };
-}
-
-/** La pestaña Casa: el calendario semanal de la limpieza en pareja. */
+/** La pestaña Casa: agenda de hoy, calendario semanal, bitácora y catálogo. */
 export function CasaView() {
   const { data, usuario } = useStore();
   const casa = useCasa();
   const personas = data.people;
   const hoy = today();
-  const [lunes, setLunes] = useState(() => lunesDe(hoy));
-  const [yo, setYoState] = useState<PersonId>(() => {
-    const guardado = leerYo();
-    return personaDe(usuario, personas) ?? (guardado && personas.some((p) => p.id === guardado) ? guardado : personas[0]?.id ?? 'javi');
-  });
+  const lunesHoy = lunesDe(hoy);
+  const [seccion, setSeccionState] = useState<Seccion>(leerSeccion);
+  const [lunes, setLunes] = useState(lunesHoy);
+  const [yoReal, setYoReal] = useYo();
+  // Con sesion, "yo" es quien ha entrado. En el ejemplo (o sin sesion) se elige.
+  const [yoDemo, setYoDemo] = useState<string | null>(null);
+  const yo = casa.demo && yoDemo ? yoDemo : yoReal;
+  const elegirYo = !!casa.demo || !personaDe(usuario, data.people);
+  const setYo = (id: string) => (casa.demo ? setYoDemo(id) : setYoReal(id));
+  const { nuevas, marcarVistas } = useGraciasNuevas();
+  const [permiso, setPermiso] = useState(permisoAvisos);
   const [abierto, setAbierto] = useState<string | null>(null);
   const [extra, setExtra] = useState(false);
   const [tienda, setTienda] = useState(false);
   const [aviso, setAviso] = useState<{ texto: string; error?: boolean } | null>(null);
   const [ia, setIa] = useState<'plan' | 'cronica' | null>(null);
 
-  const setYo = (id: PersonId) => {
-    setYoState(id);
+  const setSeccion = (s: Seccion) => {
+    setSeccionState(s);
     try {
-      localStorage.setItem(CLAVE_YO, id);
+      localStorage.setItem(CLAVE_SECCION, s);
     } catch {
-      // Modo privado: se recuerda mientras dure la pestaña.
+      // Modo privado.
     }
   };
 
-  const { doc } = casa;
+  const { doc, guardarRegistros } = casa;
   const datos = useMemo(() => ({ tareas: doc.tareas, registros: doc.registros }), [doc.tareas, doc.registros]);
-  const semana = useMemo(() => semanaCasa(datos, lunes, hoy), [datos, lunes, hoy]);
-  const bal = useMemo(() => balance(semana, personas), [semana, personas]);
-  const saludCasa = useMemo(() => salud(semana, datos, hoy), [semana, datos, hoy]);
+  const semanaActual = useMemo(() => semanaCasa(datos, lunesHoy, hoy), [datos, lunesHoy, hoy]);
+  const semana = useMemo(() => (lunes === lunesHoy ? semanaActual : semanaCasa(datos, lunes, hoy)), [datos, lunes, lunesHoy, hoy, semanaActual]);
+  // Las barras de arriba: la semana que se mira en "Semana"; en lo demas, la actual.
+  const vista = seccion === 'semana' ? semana : semanaActual;
+  const bal = useMemo(() => balance(vista, personas), [vista, personas]);
+  const saludCasa = useMemo(() => salud(vista, datos, hoy), [vista, datos, hoy]);
   const zonas = useMemo(() => radar(datos, hoy), [datos, hoy]);
-  const esActual = lunes === lunesDe(hoy);
+  const esActual = lunes === lunesHoy;
   const domingo = addDays(lunes, 6);
   const cronica = doc.cronicas.find((c) => c.semana === lunes);
 
   // Las semanales de esta semana se reparten solas y se guardan una vez, para
   // que no cambien de dia cada vez que se completa otra cosa.
-  const { guardarRegistros } = casa;
   useEffect(() => {
-    if (esActual && semana.porGuardar.length) guardarRegistros(semana.porGuardar);
-  }, [esActual, semana.porGuardar, guardarRegistros]);
+    if (semanaActual.porGuardar.length) guardarRegistros(semanaActual.porGuardar);
+  }, [semanaActual.porGuardar, guardarRegistros]);
 
   // Avisos que se van solos.
   useEffect(() => {
@@ -194,7 +167,10 @@ export function CasaView() {
     return () => clearTimeout(t);
   }, [aviso]);
 
-  const todas = useMemo(() => [...semana.dias.flatMap((d) => d.items), ...semana.comodines], [semana]);
+  const todas = useMemo(
+    () => [...semanaActual.dias.flatMap((d) => d.items), ...semanaActual.comodines, ...semana.dias.flatMap((d) => d.items), ...semana.comodines],
+    [semanaActual, semana],
+  );
   const item = abierto ? todas.find((i) => i.id === abierto) : undefined;
   const persona = (id?: string) => personas.find((p) => p.id === id);
 
@@ -263,34 +239,22 @@ export function CasaView() {
   };
 
   const repartirConIA = async () => {
-    const dias = semana.dias.map((d) => d.fecha).filter((f) => f >= hoy);
-    const porRepartir = [...semana.dias.filter((d) => d.fecha >= hoy).flatMap((d) => d.items).filter(sePuedeMover), ...semana.comodines];
-    if (!porRepartir.length) {
+    const desde = lunes > hoy ? lunes : hoy;
+    const regs = porRepartir(semana, desde);
+    if (!regs.length) {
       setAviso({ texto: 'No queda nada por repartir esta semana.' });
       return;
     }
+    const peticion = peticionPlan(data, semana, desde, regs, bal);
     setIa('plan');
     try {
-      const r = await planificarSemana({
-        lunes,
-        dias,
-        personas: personas.slice(0, 2).map((p) => ({ id: p.id, nombre: p.name, fuera: fuera(data.events, p.id, dias) })),
-        tareas: porRepartir.map((i) => ({ id: i.id, nombre: i.titulo, minutos: i.minutos, pereza: i.pereza, puntos: i.puntos, vence: i.vence ?? i.fecha })),
-        cargaFija: Object.fromEntries(
-          semana.dias.map((d) => [d.fecha, d.items.filter((i) => !sePuedeMover(i)).reduce((s, i) => s + i.minutos, 0)]),
-        ),
-        llevan: Object.fromEntries(bal.aportes.map((a) => [a.persona, a.puntos])),
-      });
-      const porId = new Map(porRepartir.map((i) => [i.id, i]));
-      guardarRegistros(
-        r.asignaciones.flatMap((a) => {
-          const i = porId.get(a.tareaId);
-          return i ? [{ ...soloRegistro(i), fecha: a.fecha, para: a.persona }] : [];
-        }),
-      );
+      const r = await planificarSemana(peticion);
+      guardarRegistros(aplicarPlan(regs, r.asignaciones, peticion));
       setAviso({ texto: [r.resumen || 'Semana repartida.', ...r.avisos].join(' ') });
     } catch (e) {
-      setAviso({ texto: e instanceof Error ? e.message : String(e), error: true });
+      // Sin IA tambien se reparte: mismos dias, personas al 50 %.
+      guardarRegistros(asignarPersonas(regs, peticion.personas, peticion.llevan));
+      setAviso({ texto: `La IA no responde (${e instanceof Error ? e.message : String(e)}). Lo he repartido sin ella.`, error: true });
     } finally {
       setIa(null);
     }
@@ -309,13 +273,20 @@ export function CasaView() {
     }
   };
 
+  const activarAvisos = async () => {
+    const r = await pedirPermisoAvisos();
+    setPermiso(r);
+    if (r === 'denied') setAviso({ texto: 'El navegador ha bloqueado los avisos. Se pueden activar en los ajustes del sitio.', error: true });
+  };
+
   const ultimaDe = (i: Instancia) => {
     if (i.hechoPor || !i.tareaId || i.cadencia === 'diaria') return undefined;
     const u = ultimaVez(doc.registros, i.tareaId);
     return u?.hechoEn ? { quien: persona(u.hechoPor), cuando: haceDias(u.hechoEn, hoy) } : { cuando: 'nunca' };
   };
 
-  const tarjeta = (i: Instancia) => (
+  /** Una tarjeta. En "Hoy" no se arrastra (no hay dias donde soltar): se mueve desde su ficha. */
+  const tarjeta = (arrastrable: boolean) => (i: Instancia) => (
     <Tarjeta
       key={i.id}
       item={i}
@@ -327,16 +298,17 @@ export function CasaView() {
       onAbrir={() => setAbierto(i.id)}
       onCompletar={() => guardarRegistros([completar(i, yo)])}
       onKudos={() => guardarRegistros([alternarKudos(i, yo)])}
-      onAgarrar={agarrar(i)}
+      onAgarrar={arrastrable ? agarrar(i) : undefined}
     />
   );
 
   const rango = `${dayNumber(lunes)} ${monthName(lunes).slice(0, 3)} – ${dayNumber(domingo)} ${monthName(domingo).slice(0, 3)}`;
   const vacio = doc.tareas.length === 0 && !casa.demo;
-  const pendientesHoy = semana.dias
+  const pendientesHoy = semanaActual.dias
     .filter((d) => d.fecha === hoy || d.fecha === addDays(hoy, -1))
     .flatMap((d) => d.items)
     .filter((i) => !i.hechoPor);
+  const deQuien = [...new Set(nuevas.map((g) => persona(g.de)?.name ?? g.de))].join(' y ');
 
   return (
     <>
@@ -348,29 +320,61 @@ export function CasaView() {
         </Cabecera>
 
         <div className="casa-panel">
-          <div className="row casa-semana-nav">
-            <button type="button" className="casa-flecha" aria-label="Semana anterior" onClick={() => setLunes(addDays(lunes, -7))}>
-              <IconBack size={18} />
-            </button>
-            <button type="button" className="grow casa-rango" onClick={() => setLunes(lunesDe(hoy))} disabled={esActual}>
-              <span className="tiny">{esActual ? 'Esta semana' : 'Volver a esta semana'}</span>
-              <strong>{rango}</strong>
-            </button>
-            <button type="button" className="casa-flecha" aria-label="Semana siguiente" onClick={() => setLunes(addDays(lunes, 7))}>
-              <IconChevron size={18} />
-            </button>
-          </div>
+          {seccion === 'semana' && !vacio && (
+            <div className="row casa-semana-nav">
+              <button type="button" className="casa-flecha" aria-label="Semana anterior" onClick={() => setLunes(addDays(lunes, -7))}>
+                <IconBack size={18} />
+              </button>
+              <button type="button" className="grow casa-rango" onClick={() => setLunes(lunesHoy)} disabled={esActual}>
+                <span className="tiny">{esActual ? 'Esta semana' : 'Volver a esta semana'}</span>
+                <strong>{rango}</strong>
+              </button>
+              <button type="button" className="casa-flecha" aria-label="Semana siguiente" onClick={() => setLunes(addDays(lunes, 7))}>
+                <IconChevron size={18} />
+              </button>
+            </div>
+          )}
           <BarraSalud valor={saludCasa} bonus={bal.puntosEquipo} />
           <BarraEquilibrio bal={bal} personas={personas} />
+          {!vacio && (
+            <div className="casa-secciones" role="tablist" aria-label="Secciones de la casa">
+              {SECCIONES.map((s) => (
+                <button key={s.id} type="button" role="tab" aria-selected={seccion === s.id} onClick={() => setSeccion(s.id)}>
+                  {s.texto}
+                </button>
+              ))}
+            </div>
+          )}
         </div>
       </div>
 
       <div className="view casa-vista">
         {casa.demo && (
           <div className="banner row" style={{ gap: 10 }}>
-            <span className="grow small">Estás viendo <strong>datos de ejemplo</strong>. Puedes tocarlo todo: no se guarda nada.</span>
+            <span className="grow small">
+              Estás viendo <strong>datos de ejemplo</strong>. Puedes tocarlo todo: no se guarda nada.
+            </span>
             <button type="button" className="btn btn-sm" onClick={casa.salirDemo}>
               Salir
+            </button>
+          </div>
+        )}
+
+        {nuevas.length > 0 && !casa.demo && (
+          <div className="casa-gracias" role="status">
+            <span className="casa-gracias-corazon" aria-hidden="true">❤</span>
+            <div className="grow small">
+              <strong>{deQuien} te da las gracias</strong>
+              <div className="muted">
+                {nuevas
+                  .slice(0, 4)
+                  .map((g) => g.titulo)
+                  .join(' · ')}
+                {nuevas.length > 4 && ` y ${nuevas.length - 4} más`}
+              </div>
+            </div>
+            <button type="button" className="btn btn-sm" onClick={marcarVistas}>
+              Visto
             </button>
           </div>
         )}
@@ -394,7 +398,7 @@ export function CasaView() {
         ) : (
           <>
             <div className="row row-wrap casa-acciones">
-              <div className="casa-yo" role="group" aria-label="Apunto como">
+              <div className="casa-yo" role="group" aria-label="Apunto como" hidden={!elegirYo}>
                 <span className="tiny muted">Soy</span>
                 {personas.slice(0, 2).map((p) => (
                   <button
@@ -409,14 +413,19 @@ export function CasaView() {
                   </button>
                 ))}
               </div>
-              {esActual && (
+              {seccion === 'semana' && esActual && (
                 <button type="button" className="chip chip-toggle" onClick={noLlego}>
                   😮‍💨 Hoy no llego
                 </button>
               )}
-              {domingo >= hoy && (
+              {seccion === 'semana' && domingo >= hoy && (
                 <button type="button" className="chip chip-toggle" disabled={!!ia} onClick={() => void repartirConIA()}>
                   <IconSparkle size={14} /> {ia === 'plan' ? 'Repartiendo…' : 'Repartir con IA'}
+                </button>
+              )}
+              {permiso === 'default' && !casa.demo && (
+                <button type="button" className="chip chip-toggle" onClick={() => void activarAvisos()}>
+                  🔔 Avisarme
                 </button>
               )}
               <button type="button" className="chip chip-toggle" onClick={() => setTienda(true)}>
@@ -430,121 +439,149 @@ export function CasaView() {
               </p>
             )}
 
-            {/* Tira de 7 dias: carga de cada uno y, al arrastrar, destino. */}
-            <div className="casa-tira" role="group" aria-label="Carga de cada día">
-              {semana.dias.map((d) => {
-                const hechas = d.items.filter((i) => i.hechoPor).length;
-                return (
-                  <a
-                    key={d.fecha}
-                    href={`#dia-${d.fecha}`}
-                    data-dia={d.fecha}
-                    className="casa-tira-dia"
-                    data-hoy={d.fecha === hoy || undefined}
-                    data-pasado={d.fecha < hoy || undefined}
-                    data-destino={(drag && drag.destino === d.fecha && destinoValido(d.fecha)) || undefined}
-                    data-valido={(drag && destinoValido(d.fecha)) || undefined}
-                  >
-                    <span className="casa-tira-letra">{dayName(d.fecha, true).slice(0, 2)}</span>
-                    <strong>{dayNumber(d.fecha)}</strong>
-                    <span className="casa-tira-carga">{d.minutos}′</span>
-                    <span className="casa-tira-progreso" aria-hidden="true">
-                      <span style={{ width: `${d.items.length ? (hechas / d.items.length) * 100 : 0}%` }} />
-                    </span>
-                    <span className="sr-only">
-                      {hechas} de {d.items.length} hechas
-                    </span>
-                  </a>
-                );
-              })}
-            </div>
+            {seccion === 'hoy' && <HoyCasa semana={semanaActual} hoy={hoy} personas={personas} tarjeta={tarjeta(false)} onNoLlego={noLlego} />}
 
-            {semana.comodines.length > 0 && (
-              <section className="casa-comodines" aria-label="¿Tienes 15 minutos extra?">
-                <div className="section-title">
-                  <h2>¿Tienes 15 min extra?</h2>
-                  <span className="small muted">vencen pronto · arrástralas a un día</span>
-                </div>
-                <div className="casa-lista">{semana.comodines.map(tarjeta)}</div>
-              </section>
-            )}
-
-            <div className="casa-semana">
-              {semana.dias.map((d) => (
-                <section
-                  key={d.fecha}
-                  id={`dia-${d.fecha}`}
-                  data-dia={d.fecha}
-                  className="casa-dia"
-                  data-hoy={d.fecha === hoy || undefined}
-                  data-destino={(drag && drag.destino === d.fecha && destinoValido(d.fecha)) || undefined}
-                  aria-label={`${dayName(d.fecha)} ${dayNumber(d.fecha)}`}
-                >
-                  <header className="casa-dia-cabeza">
-                    <h3>
-                      {d.fecha === hoy ? 'Hoy' : MAYUS(dayName(d.fecha))} <span className="muted">{dayNumber(d.fecha)}</span>
-                    </h3>
-                    <span className="tiny muted">
-                      {d.minutos} min · {d.puntos} pts{d.bonus ? ' · 🎉' : ''}
-                    </span>
-                  </header>
-                  <div className="casa-lista">
-                    {d.items.length === 0 && <p className="tiny muted casa-libre">Día libre</p>}
-                    {d.items.map(tarjeta)}
-                  </div>
-                </section>
-              ))}
-            </div>
-
-            {zonas.length > 0 && (
-              <section className="stack" aria-label="Estado por zonas">
-                <div className="section-title">
-                  <h2>Por zonas</h2>
-                  <span className="small muted">frescura</span>
-                </div>
-                <div className="casa-radar">
-                  {zonas.map((z) => (
-                    <div key={z.zona} className="casa-zona-estado" data-frescura={z.frescura}>
-                      <span className="casa-semaforo" aria-hidden="true" />
-                      <span className="grow">
-                        <strong>
-                          {EMOJI_ZONA[z.zona]} {NOMBRE_ZONA[z.zona]}
-                        </strong>
-                        <span className="tiny muted">
-                          {z.ultima?.hechoEn ? `${persona(z.ultima.hechoPor)?.name} · ${haceDias(z.ultima.hechoEn, hoy)}` : 'sin historial'}
+            {seccion === 'semana' && (
+              <>
+                {/* Tira de 7 dias: carga de cada uno y, al arrastrar, destino. */}
+                <div className="casa-tira" role="group" aria-label="Carga de cada día">
+                  {semana.dias.map((d) => {
+                    const hechas = d.items.filter((i) => i.hechoPor).length;
+                    return (
+                      <a
+                        key={d.fecha}
+                        href={`#dia-${d.fecha}`}
+                        data-dia={d.fecha}
+                        className="casa-tira-dia"
+                        data-hoy={d.fecha === hoy || undefined}
+                        data-pasado={d.fecha < hoy || undefined}
+                        data-destino={(drag && drag.destino === d.fecha && destinoValido(d.fecha)) || undefined}
+                        data-valido={(drag && destinoValido(d.fecha)) || undefined}
+                      >
+                        <span className="casa-tira-letra">{dayName(d.fecha, true).slice(0, 2)}</span>
+                        <strong>{dayNumber(d.fecha)}</strong>
+                        <span className="casa-tira-carga">{d.minutos}′</span>
+                        <span className="casa-tira-progreso" aria-hidden="true">
+                          <span style={{ width: `${d.items.length ? (hechas / d.items.length) * 100 : 0}%` }} />
                         </span>
-                      </span>
-                      <span className="sr-only">{z.frescura}</span>
+                        <span className="sr-only">
+                          {hechas} de {d.items.length} hechas
+                        </span>
+                      </a>
+                    );
+                  })}
+                </div>
+
+                {semana.comodines.length > 0 && (
+                  <section className="casa-comodines" aria-label="¿Tienes 15 minutos extra?">
+                    <div className="section-title">
+                      <h2>¿Tienes 15 min extra?</h2>
+                      <span className="small muted">vencen pronto · arrástralas a un día</span>
                     </div>
+                    <div className="casa-lista">{semana.comodines.map(tarjeta(true))}</div>
+                  </section>
+                )}
+
+                <div className="casa-semana">
+                  {semana.dias.map((d) => (
+                    <section
+                      key={d.fecha}
+                      id={`dia-${d.fecha}`}
+                      data-dia={d.fecha}
+                      className="casa-dia"
+                      data-hoy={d.fecha === hoy || undefined}
+                      data-destino={(drag && drag.destino === d.fecha && destinoValido(d.fecha)) || undefined}
+                      aria-label={`${dayName(d.fecha)} ${dayNumber(d.fecha)}`}
+                    >
+                      <header className="casa-dia-cabeza">
+                        <h3>
+                          {d.fecha === hoy ? 'Hoy' : MAYUS(dayName(d.fecha))} <span className="muted">{dayNumber(d.fecha)}</span>
+                        </h3>
+                        <span className="tiny muted">
+                          {d.minutos} min · {d.puntos} pts{d.bonus ? ' · 🎉' : ''}
+                        </span>
+                      </header>
+                      <div className="casa-lista">
+                        {d.items.length === 0 && <p className="tiny muted casa-libre">Día libre</p>}
+                        {d.items.map(tarjeta(true))}
+                      </div>
+                    </section>
                   ))}
                 </div>
-              </section>
+
+                {zonas.length > 0 && (
+                  <section className="stack" aria-label="Estado por zonas">
+                    <div className="section-title">
+                      <h2>Por zonas</h2>
+                      <span className="small muted">frescura</span>
+                    </div>
+                    <div className="casa-radar">
+                      {zonas.map((z) => (
+                        <div key={z.zona} className="casa-zona-estado" data-frescura={z.frescura}>
+                          <span className="casa-semaforo" aria-hidden="true" />
+                          <span className="grow">
+                            <strong>
+                              {EMOJI_ZONA[z.zona]} {NOMBRE_ZONA[z.zona]}
+                            </strong>
+                            <span className="tiny muted">
+                              {z.ultima?.hechoEn ? `${persona(z.ultima.hechoPor)?.name} · ${haceDias(z.ultima.hechoEn, hoy)}` : 'sin historial'}
+                            </span>
+                          </span>
+                          <span className="sr-only">{z.frescura}</span>
+                        </div>
+                      ))}
+                    </div>
+                  </section>
+                )}
+
+                <section className="card casa-cronica" aria-label="Crónica de la semana">
+                  <span className="eyebrow">Crónica de la semana</span>
+                  {cronica ? (
+                    <>
+                      <h2 className="display" style={{ fontSize: '1.45rem' }}>
+                        {cronica.titulo}
+                      </h2>
+                      {cronica.texto.split(/\n{2,}/).map((p, n) => (
+                        <p key={n} style={{ margin: 0 }}>
+                          {p}
+                        </p>
+                      ))}
+                      {cronica.destacados &&
+                        Object.entries(cronica.destacados).map(([id, t]) => (
+                          <p key={id} className="small casa-destacado" style={{ ['--autor' as string]: persona(id)?.color }}>
+                            <Mini persona={persona(id)} size={20} /> {t}
+                          </p>
+                        ))}
+                    </>
+                  ) : (
+                    <p className="muted small" style={{ margin: 0 }}>
+                      Se escribe sola el lunes por la mañana con lo que ha hecho cada uno — lo grande y lo que no se ve.
+                    </p>
+                  )}
+                  <button type="button" className="btn btn-sm" disabled={!!ia || bal.total === 0} onClick={() => void pedirCronica()}>
+                    <IconSparkle size={16} /> {ia === 'cronica' ? 'Escribiendo…' : cronica ? 'Reescribir' : 'Escribirla ya'}
+                  </button>
+                </section>
+              </>
             )}
 
-            <section className="card casa-cronica" aria-label="Crónica de la semana">
-              <span className="eyebrow">Crónica de la semana</span>
-              {cronica ? (
-                <>
-                  <h2 className="display" style={{ fontSize: '1.45rem' }}>{cronica.titulo}</h2>
-                  {cronica.texto.split(/\n{2,}/).map((p, n) => (
-                    <p key={n} style={{ margin: 0 }}>{p}</p>
-                  ))}
-                  {cronica.destacados &&
-                    Object.entries(cronica.destacados).map(([id, t]) => (
-                      <p key={id} className="small casa-destacado" style={{ ['--autor' as string]: persona(id)?.color }}>
-                        <Mini persona={persona(id)} size={20} /> {t}
-                      </p>
-                    ))}
-                </>
-              ) : (
-                <p className="muted small" style={{ margin: 0 }}>
-                  El domingo, la IA resume lo que ha hecho cada uno — lo grande y lo que no se ve.
-                </p>
-              )}
-              <button type="button" className="btn btn-sm" disabled={!!ia || bal.total === 0} onClick={() => void pedirCronica()}>
-                <IconSparkle size={16} /> {ia === 'cronica' ? 'Escribiendo…' : cronica ? 'Reescribir' : 'Escribir la crónica'}
-              </button>
-            </section>
+            {seccion === 'bitacora' && (
+              <BitacoraCasa registros={doc.registros} canjes={doc.canjes} cronicas={doc.cronicas} personas={personas} hoy={hoy} />
+            )}
+
+            {seccion === 'catalogo' && (
+              <CatalogoCasa
+                tareas={doc.tareas}
+                registros={doc.registros}
+                recompensas={doc.recompensas}
+                personas={personas}
+                hoy={hoy}
+                onGuardarTarea={(t) => (doc.tareas.some((x) => x.id === t.id) ? casa.editarTarea(t) : casa.guardarTareas([t]))}
+                onBorrarTarea={casa.borrarTarea}
+                onGuardarRecompensa={casa.guardarRecompensa}
+                onBorrarRecompensa={casa.borrarRecompensa}
+              />
+            )}
           </>
         )}
       </div>
@@ -559,7 +596,12 @@ export function CasaView() {
       {drag && (
         <div className="casa-fantasma" style={{ left: drag.x, top: drag.y }} aria-hidden="true">
           {drag.item.titulo}
-          {drag.destino && destinoValido(drag.destino) && <small> → {dayName(drag.destino, true)} {dayNumber(drag.destino)}</small>}
+          {drag.destino && destinoValido(drag.destino) && (
+            <small>
+              {' '}
+              → {dayName(drag.destino, true)} {dayNumber(drag.destino)}
+            </small>
+          )}
         </div>
       )}
 
@@ -569,7 +611,7 @@ export function CasaView() {
           personas={personas}
           yo={yo}
           hoy={hoy}
-          dias={semana.dias.map((d) => d.fecha)}
+          dias={rangeFrom(lunesDe(item.fecha), 7)}
           ultima={item.tareaId ? ultimaVez(doc.registros, item.tareaId) : undefined}
           onCompletar={(quien) => {
             guardarRegistros([completar(item, quien)]);
@@ -629,4 +671,3 @@ export function CasaView() {
     </>
   );
 }
-

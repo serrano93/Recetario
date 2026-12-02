@@ -138,3 +138,14 @@ self.addEventListener('fetch', (event) => {
     );
   }
 });
+
+// Tocar el aviso de unas gracias (pestaña Casa) trae la app al frente.
+self.addEventListener('notificationclick', (event) => {
+  event.notification.close();
+  event.waitUntil(
+    self.clients.matchAll({ type: 'window', includeUncontrolled: true }).then((ventanas) => {
+      const abierta = ventanas.find((v) => 'focus' in v);
+      return abierta ? abierta.focus() : self.clients.openWindow('/');
+    }),
+  );
+});

@@ -197,28 +197,60 @@ Estas son las reglas de cada prompt, por orden de prioridad:
   el esfuerzo pesado y la constancia silenciosa, usa datos concretos sin inventar, no dice
   quién "ganó" y, si hay desequilibrio, lo sugiere en positivo.
 
-## 5. Qué hay en la interfaz (MVP)
+## 5. La interfaz
 
-- La **cabecera** tiene la navegación por semanas, la salud de la casa con el bonus de equipo,
-  la barra de equilibrio y el desglose de cada uno.
-- La **tira de 7 días** está fija arriba. Muestra la carga en minutos y el progreso de cada día,
-  y también sirve para soltar las tareas al arrastrarlas.
-- En el **calendario**, el móvil enseña un día debajo de otro y el escritorio (≥ 900 px),
-  7 columnas. Las pendientes tienen un asa para arrastrar, el check y la línea de *Última vez*.
-  Las hechas se tiñen del color del autor y llevan `✓ Nombre · hora` y el botón ❤.
-- **Arrastrar y soltar** funciona con el puntero, así que vale para ratón y dedo, y Escape
-  cancela. Las diarias y las hechas no se mueven, y nada va a un día pasado. Además, en la
-  ficha de cada tarea está *Mover a…*, que es la alternativa accesible.
-- Las acciones son *Hoy no llego*, *Repartir con IA*, la tienda y *Soy …*, que dice con
-  quién apuntas.
-- **+ Extra** tiene una entrada en lenguaje natural ("ya he puesto el lavavajillas y…") y una
-  entrada a mano con *Estimar* por IA. También tiene *repetirla cada N días*, que la añade
-  al catálogo.
-- Están también el **radar por zonas** (verde, amarillo o rojo, con la última limpieza) y la
-  **crónica semanal**.
-- Con el catálogo vacío se ofrecen dos cosas: empezar con 20 tareas típicas o ver una **semana
-  de ejemplo**. El ejemplo vive solo en memoria y no ensucia los datos compartidos.
+Arriba están siempre la salud de la casa y la barra de equilibrio, y debajo cuatro secciones:
 
-Para más adelante quedan la Agenda de Hoy como vista propia, la edición del catálogo y de la
-tienda, la bitácora cronológica, las notificaciones de gracias y el planificador automático
-cada domingo con el cron diario de Vercel.
+- **Hoy** (la portada de la pestaña): *Rutina diaria* (con el contador para el bonus de
+  equipo), *Toca hoy* (con *Hoy no llego*), *Se quedó atrás* (lo que no se hizo en días
+  anteriores de la semana), *¿Tienes 15 min extra?* y *Extras de hoy*. Arriba, cuántos
+  minutos quedan y los puntos de hoy de cada uno.
+- **Semana**: el calendario de lunes a domingo, en columnas en escritorio y día a día en
+  el móvil. Tiene la tira fija de 7 días (carga y progreso, y destino al arrastrar), los
+  comodines, arrastrar y soltar con ratón o dedo (Escape cancela), *Repartir con IA*, el
+  radar por zonas y la crónica. Las diarias, las hechas y los días pasados no admiten
+  movimientos. *Mover a…* en la ficha de cada tarea es la alternativa accesible.
+- **Bitácora**: la actividad de los últimos 14 días (se pueden cargar más), agrupada por
+  día con los puntos de cada uno. Recoge quién hizo qué y a qué hora, las gracias dadas y
+  los canjes de la tienda. Encima, las crónicas de semanas anteriores.
+- **Catálogo**: las tareas agrupadas en diarias, semanales y mantenimiento, con la última
+  vez que se hizo cada una. Cada tarea se puede editar (con *Estimar* por IA), pausar o
+  borrar. Editar una tarea actualiza también lo pendiente de hoy en adelante, y borrarla
+  quita lo pendiente pero deja lo hecho en la bitácora. Debajo está la tienda, también
+  editable.
+
+**+ Extra** sirve para apuntar algo con tus palabras ("ya he puesto el lavavajillas y…")
+o a mano. Desde ahí también se puede añadir la tarea al catálogo para que se repita.
+
+Con sesión iniciada, "yo" es quien ha entrado. Sin sesión, o con los datos de ejemplo, se
+elige con *Soy*.
+
+### Avisos de gracias
+
+- **Dentro de la app**: cuando el otro te da las gracias, aparece un punto en la pestaña
+  Casa y un aviso arriba ("Andrea te da las gracias · Limpiar los baños"). Se quitan con
+  *Visto*. Lo visto se guarda en cada móvil y para cada persona.
+- **Del sistema**: el botón *🔔 Avisarme* pide permiso. A partir de ahí, las gracias que
+  llegan con la sincronización (cada 15 s con la app abierta) generan una notificación,
+  también en el móvil Android (a través del service worker). Al abrir la app no se
+  notifica lo que ya había: eso se ve en el aviso de dentro.
+- **Límite**: con la app cerrada del todo no llegan. Para eso haría falta push desde el
+  servidor (Web Push con claves VAPID), y el plan Hobby ya no admite más funciones.
+
+## 6. El domingo automático
+
+El cron diario de Vercel (`/api/google/sync`, 06:00 UTC) también hace el trabajo de la casa
+(`api/_lib/casaCron.ts` → `src/lib/casaDominical.ts`). Corre aunque Google no esté
+configurado, y si falla, la sincronización con Google sigue igual.
+
+- **Domingo**: reparte la semana que empieza al día siguiente. Las semanales y las
+  periódicas que vencen esa semana reciben día y persona propuesta (`para`), equilibrando
+  al 50 %. No asigna nada a quien tenga un viaje apuntado en Planes. Si la IA no está o
+  falla, reparte sin ella con un algoritmo propio (`asignarPersonas`).
+- **Lunes**: escribe la crónica de la semana que acaba de terminar (necesita IA).
+- **Es idempotente**: si la semana ya tiene reparto o la crónica ya existe, no hace nada ni
+  gasta IA. Guarda con la misma fusión que los móviles, así que no pisa lo que estén
+  haciendo.
+
+Desde la app se puede repetir a mano: *Repartir con IA* (que reparte sin IA si esta falla)
+y *Escribirla ya*.

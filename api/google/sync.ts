@@ -18,6 +18,7 @@ import {
 } from '../_lib/google.js';
 import { borrarIntegracion, guardarRecetario, leerRecetario, listarIntegraciones } from '../_lib/db.js';
 import { usuarioDe } from '../_lib/sesion.js';
+import { cronCasa } from '../_lib/casaCron.js';
 
 /** Cuantos dias por delante se sincronizan. */
 const VENTANA = 14;
@@ -42,15 +43,28 @@ function sumarHora(hhmm: string, horas: number): string {
  * alguien borra un evento a mano, la siguiente sincronizacion lo repone.
  */
 export default async function handler(req: VercelRequest, res: VercelResponse) {
-  if (!configurado()) {
-    return res.status(503).json({ error: 'Google no está configurado en el servidor.' });
-  }
-
   // El cron de Vercel se identifica con su propia cabecera; las personas, con
   // su sesion. Cualquier otra cosa se queda fuera.
   const esCron = req.headers['x-vercel-cron'] !== undefined;
   if (!esCron && !usuarioDe(req.headers.authorization)) {
     return res.status(401).json({ error: 'Necesitas iniciar sesión.' });
+  }
+
+  // El mismo cron diario hace el trabajo del domingo de la pestaña Casa (el
+  // plan Hobby no admite mas funciones). Va aparte: con o sin Google, y si
+  // falla, la sincronizacion sigue.
+  let casa: string[] | string = [];
+  if (esCron) {
+    try {
+      casa = await cronCasa();
+    } catch (e) {
+      casa = e instanceof Error ? e.message.slice(0, 200) : String(e);
+    }
+  }
+
+  if (!configurado()) {
+    if (esCron) return res.status(200).json({ ok: true, casa, aviso: 'Google no está configurado.' });
+    return res.status(503).json({ error: 'Google no está configurado en el servidor.' });
   }
 
   try {
@@ -71,7 +85,7 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
 
     const integraciones = await listarIntegraciones();
     if (integraciones.length === 0) {
-      return res.status(200).json({ ok: true, aviso: 'Nadie ha conectado su calendario todavía.' });
+      return res.status(200).json({ ok: true, casa, aviso: 'Nadie ha conectado su calendario todavía.' });
     }
 
     let eventos: PlanEvent[] = data.events ?? [];
@@ -207,7 +221,7 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
     };
     await guardarRecetario(siguiente);
 
-    return res.status(200).json({ ok: true, desde, hasta, resumen, caducados });
+    return res.status(200).json({ ok: true, desde, hasta, resumen, caducados, casa });
   } catch (e) {
     const detalle = e instanceof Error ? e.message : String(e);
     return res.status(500).json({ error: detalle.slice(0, 400) });
