@@ -25,7 +25,11 @@ export function diasFuera(eventos: PlanEvent[], persona: PersonId, dias: string[
   );
 }
 
-export const datosCasa = (data: AppData): DatosCasa => ({ tareas: data.tareasCasa ?? [], registros: data.registrosCasa ?? [] });
+export const datosCasa = (data: AppData): DatosCasa => ({
+  tareas: data.tareasCasa ?? [],
+  registros: data.registrosCasa ?? [],
+  pausas: data.pausasCasa ?? [],
+});
 
 /**
  * Lo que queda por colocar en una semana a partir de `desde`: semanales sin
@@ -52,7 +56,8 @@ export function peticionPlan(
   regs: RegistroCasa[],
   bal: Balance,
 ): PeticionPlan {
-  const dias = semana.dias.map((d) => d.fecha).filter((f) => f >= desde);
+  // Los dias de viaje no se ofrecen: alli no se reparte nada.
+  const dias = semana.dias.filter((d) => d.fecha >= desde && !d.pausa).map((d) => d.fecha);
   return {
     lunes: semana.lunes,
     dias,

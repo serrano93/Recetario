@@ -9,7 +9,7 @@ import type {
   TareaCasa,
   ZonaCasa,
 } from '../types.js';
-import { addDays, fromISO, rangeFrom, toISO } from './dates.js';
+import { addDays, dayNumber, fromISO, monthName, rangeFrom, toISO } from './dates.js';
 
 /**
  * La pestaña Casa: limpieza en pareja sin marcadores enfrentados.
@@ -157,9 +157,49 @@ export function ultimaVez(registros: RegistroCasa[], tareaId: string): RegistroC
  * no de la que estaba planificada: si el baño se limpio el jueves en vez del
  * martes, el siguiente toca el jueves que viene. Nunca hecha = toca hoy.
  */
-export function vencimiento(tarea: TareaCasa, registros: RegistroCasa[], hoy: string): string {
+export function vencimiento(tarea: TareaCasa, registros: RegistroCasa[], hoy: string, pausas: PeriodoPausa[] = []): string {
   const u = ultimaVez(registros, tarea.id);
-  return u ? addDays(diaDe(u.hechoEn!), tarea.cadaDias) : hoy;
+  if (!u) return siguienteActivo(hoy, pausas);
+  if (pausas.length === 0) return addDays(diaDe(u.hechoEn!), tarea.cadaDias);
+  // Los dias de viaje no corren: el reloj de la tarea se para mientras no estais.
+  let d = diaDe(u.hechoEn!);
+  for (let n = 0; n < tarea.cadaDias; ) {
+    d = addDays(d, 1);
+    if (!pausaDe(d, pausas)) n++;
+  }
+  return d;
+}
+
+/* --- Pausas (viajes) ----------------------------------------------------- */
+
+/** Un periodo en que no estais ninguno de los dos: no toca nada. */
+export interface PeriodoPausa {
+  desde: string;
+  hasta: string;
+  motivo?: string;
+}
+
+export function pausaDe(fecha: string, pausas: PeriodoPausa[] = []): PeriodoPausa | undefined {
+  return pausas.find((p) => fecha >= p.desde && fecha <= p.hasta);
+}
+
+/** El primer dia desde `fecha` (incluido) que no esta en pausa. */
+export function siguienteActivo(fecha: string, pausas: PeriodoPausa[] = []): string {
+  let d = fecha;
+  for (let p = pausaDe(d, pausas); p; p = pausaDe(d, pausas)) d = addDays(p.hasta, 1);
+  return d;
+}
+
+/** Dias que dura una pausa. */
+export const diasDePausa = (p: PeriodoPausa) => diasEntre(p.desde, p.hasta) + 1;
+
+const fechaCorta = (iso: string) => `${dayNumber(iso)} ${monthName(iso).slice(0, 3)}`;
+
+/** "12 ago – 18 ago · 7 días" */
+export function rangoPausa(p: PeriodoPausa): string {
+  const n = diasDePausa(p);
+  const rango = p.desde === p.hasta ? fechaCorta(p.desde) : `${fechaCorta(p.desde)} – ${fechaCorta(p.hasta)}`;
+  return `${rango} · ${n} ${n === 1 ? 'día' : 'días'}`;
 }
 
 /* --- La semana ----------------------------------------------------------- */
@@ -183,6 +223,8 @@ export interface DiaCasa {
   puntos: number;
   /** Todas las diarias del dia hechas: bonus de equipo. */
   bonus: boolean;
+  /** Dia de viaje: no toca nada. */
+  pausa?: PeriodoPausa;
 }
 
 export interface SemanaCasa {
@@ -197,6 +239,7 @@ export interface SemanaCasa {
 export interface DatosCasa {
   tareas: TareaCasa[];
   registros: RegistroCasa[];
+  pausas?: PeriodoPausa[];
 }
 
 export const idDiaria = (tareaId: string, fecha: string) => `rc_${tareaId}_${fecha}`;
@@ -251,17 +294,21 @@ export function repartir(
 }
 
 /** El calendario de la semana que empieza en `lunes`. */
-export function semanaCasa({ tareas, registros }: DatosCasa, lunes: string, hoy: string): SemanaCasa {
+export function semanaCasa({ tareas, registros, pausas = [] }: DatosCasa, lunes: string, hoy: string): SemanaCasa {
   const fechas = rangeFrom(lunes, 7);
   const domingo = fechas[6];
   const activas = tareas.filter((x) => !x.pausada);
   const porId = new Map(tareas.map((x) => [x.id, x]));
   const enSemana = registros.filter((r) => r.fecha >= lunes && r.fecha <= domingo);
   const porDia = new Map<string, Instancia[]>(fechas.map((f) => [f, []]));
+  const pausado = (f: string) => !!pausaDe(f, pausas);
 
   // 1. Lo que ya esta guardado: hechas, movidas, extras.
   const conRegistro = new Set<string>();
   for (const r of enSemana) {
+    // En un dia de viaje solo queda lo que de verdad se hizo (o un extra).
+    // Lo pendiente desaparece y, si es una semanal, se vuelve a repartir.
+    if (pausado(r.fecha) && !r.hechoPor && !r.extra) continue;
     const tarea = r.tareaId ? porId.get(r.tareaId) : undefined;
     const cadencia: OrigenInstancia = r.extra || !tarea ? 'extra' : tarea.cadencia;
     porDia.get(r.fecha)!.push(instancia(r, cadencia, true));
@@ -271,7 +318,7 @@ export function semanaCasa({ tareas, registros }: DatosCasa, lunes: string, hoy:
   // 2. Diarias que aun nadie ha tocado: una por dia.
   for (const tarea of activas.filter((x) => x.cadencia === 'diaria')) {
     for (const f of fechas) {
-      if (conRegistro.has(`${tarea.id}@${f}`)) continue;
+      if (pausado(f) || conRegistro.has(`${tarea.id}@${f}`)) continue;
       porDia.get(f)!.push(instancia(registroDe(tarea, idDiaria(tarea.id, f), f), 'diaria', false));
     }
   }
@@ -280,14 +327,14 @@ export function semanaCasa({ tareas, registros }: DatosCasa, lunes: string, hoy:
   const porGuardar: RegistroCasa[] = [];
   if (domingo >= hoy) {
     const desde = lunes > hoy ? lunes : hoy;
-    const libres = fechas.filter((f) => f >= desde);
+    const libres = fechas.filter((f) => f >= desde && !pausado(f));
     const carga = new Map<string, number>();
     for (const [f, items] of porDia) {
       carga.set(f, items.filter((i) => i.cadencia !== 'diaria').reduce((s, i) => s + i.minutos, 0));
     }
     const pendientes = activas
       .filter((x) => x.cadencia === 'semanal' && !conRegistro.has(x.id))
-      .map((tarea) => ({ tarea, vence: vencimiento(tarea, registros, hoy) }))
+      .map((tarea) => ({ tarea, vence: vencimiento(tarea, registros, hoy, pausas) }))
       // Si se hizo hace poco, en esta semana ya no toca.
       .filter((p) => p.vence <= domingo);
     for (const { tarea, fecha } of repartir(pendientes, libres, carga)) {
@@ -302,9 +349,12 @@ export function semanaCasa({ tareas, registros }: DatosCasa, lunes: string, hoy:
   if (domingo >= hoy) {
     const limite = lunes > hoy ? domingo : addDays(hoy, DIAS_COMODIN);
     for (const tarea of activas.filter((x) => x.cadencia === 'periodica' && !conRegistro.has(x.id))) {
-      const vence = vencimiento(tarea, registros, hoy);
+      const vence = vencimiento(tarea, registros, hoy, pausas);
       if (vence > limite) continue;
-      const fecha = vence < hoy ? hoy : vence > domingo ? domingo : vence < lunes ? lunes : vence;
+      const tope = vence < hoy ? hoy : vence > domingo ? domingo : vence < lunes ? lunes : vence;
+      // Si cae en un viaje, al primer dia de vuelta; si la vuelta es la semana que viene, ya saldra alli.
+      const fecha = siguienteActivo(tope, pausas);
+      if (fecha > domingo) continue;
       comodines.push(instancia(registroDe(tarea, idPeriodica(tarea.id, vence), fecha), 'periodica', false, vence));
     }
     comodines.sort((a, b) => (a.vence ?? '').localeCompare(b.vence ?? '') || b.puntos - a.puntos);
@@ -323,6 +373,7 @@ export function semanaCasa({ tareas, registros }: DatosCasa, lunes: string, hoy:
       minutos: cuentan.reduce((s, i) => s + i.minutos, 0),
       puntos: cuentan.reduce((s, i) => s + i.puntos, 0),
       bonus: diarias.length > 0 && diarias.every((i) => i.hechoPor),
+      pausa: pausaDe(fecha, pausas),
     };
   });
 
@@ -389,12 +440,12 @@ export function balance(semana: SemanaCasa, personas: Person[]): Balance {
  * sin hacer resta: una diaria olvidada 2, una semanal pasada de su dia 4, 6 u
  * 8 segun lo pesada que sea, y una periodica vencida 2 por dia (maximo 10).
  */
-export function salud(semana: SemanaCasa, { tareas, registros }: DatosCasa, hoy: string): number {
+export function salud(semana: SemanaCasa, { tareas, registros, pausas = [] }: DatosCasa, hoy: string): number {
   let resta = 0;
   // Los dias anteriores al primer registro no cuentan: la casa aun no se llevaba aqui.
   const inicio = registros.reduce((m, r) => (r.fecha < m ? r.fecha : m), hoy);
   for (const d of semana.dias) {
-    if (d.fecha >= hoy || d.fecha < inicio) continue;
+    if (d.fecha >= hoy || d.fecha < inicio || d.pausa) continue;
     for (const i of d.items) {
       if (i.hechoPor || i.noAplica || i.cadencia === 'extra') continue;
       resta += i.cadencia === 'diaria' ? 2 : 4 * i.pereza;
@@ -405,7 +456,9 @@ export function salud(semana: SemanaCasa, { tareas, registros }: DatosCasa, hoy:
   for (const tarea of tareas) {
     if (tarea.pausada || tarea.cadencia !== 'periodica') continue;
     if (!ultimaVez(registros, tarea.id)) continue; // Nunca hecha: no hay retraso que medir.
-    const tarde = diasEntre(vencimiento(tarea, registros, hoy), corte);
+    const vence = vencimiento(tarea, registros, hoy, pausas);
+    // Los dias de viaje entre medias no cuentan como retraso.
+    const tarde = vence < corte ? rangeFrom(vence, diasEntre(vence, corte)).filter((f) => !pausaDe(f, pausas)).length : 0;
     if (tarde > 0) resta += Math.min(tarde * 2, 10);
   }
   return Math.max(0, Math.min(100, Math.round(100 - resta)));
@@ -425,14 +478,14 @@ export interface EstadoZona {
  * Verde si todas sus tareas no diarias estan al dia, amarillo si alguna vence
  * en 2 dias o menos, rojo si alguna esta vencida.
  */
-export function radar({ tareas, registros }: DatosCasa, hoy: string): EstadoZona[] {
+export function radar({ tareas, registros, pausas = [] }: DatosCasa, hoy: string): EstadoZona[] {
   const zonas = new Map<ZonaCasa, EstadoZona>();
   for (const tarea of tareas) {
     if (tarea.pausada || tarea.cadencia === 'diaria') continue;
     const e = zonas.get(tarea.zona) ?? { zona: tarea.zona, frescura: 'verde' as Frescura };
     const u = ultimaVez(registros, tarea.id);
     if (u && (!e.ultima || u.hechoEn! > e.ultima.hechoEn!)) e.ultima = u;
-    const quedan = diasEntre(hoy, vencimiento(tarea, registros, hoy));
+    const quedan = diasEntre(hoy, vencimiento(tarea, registros, hoy, pausas));
     const f: Frescura = quedan < 0 ? 'rojo' : quedan <= 2 ? 'amarillo' : 'verde';
     if (f === 'rojo' || (f === 'amarillo' && e.frescura === 'verde')) e.frescura = f;
     zonas.set(tarea.zona, e);
@@ -488,7 +541,11 @@ export const sePuedeMover = (i: Instancia) => i.cadencia !== 'diaria' && pendien
  * tareas que ya van tarde (vencidas hace 3 dias o mas) tambien.
  */
 export function hoyNoLlego(datos: DatosCasa, hoy: string): RegistroCasa[] {
-  const siguientes = rangeFrom(addDays(hoy, 1), 3);
+  // Los 3 siguientes dias en casa (los de viaje se saltan).
+  const siguientes: string[] = [];
+  for (let d = siguienteActivo(addDays(hoy, 1), datos.pausas); siguientes.length < 3; d = siguienteActivo(addDays(d, 1), datos.pausas)) {
+    siguientes.push(d);
+  }
   const carga = new Map<string, number>(siguientes.map((f) => [f, 0]));
   // Carga de esos dias en las semanas que toquen (pueden ser dos).
   const semanas = [...new Set(siguientes.map(lunesDe))];
@@ -504,7 +561,7 @@ export function hoyNoLlego(datos: DatosCasa, hoy: string): RegistroCasa[] {
     .filter(sePuedeMover)
     .filter((i) => {
       const tarea = i.tareaId ? porId.get(i.tareaId) : undefined;
-      return !tarea || diasEntre(vencimiento(tarea, datos.registros, hoy), hoy) < 3;
+      return !tarea || diasEntre(vencimiento(tarea, datos.registros, hoy, datos.pausas), hoy) < 3;
     })
     .sort((a, b) => b.minutos - a.minutos);
   for (const i of mover) {

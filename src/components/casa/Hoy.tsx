@@ -26,6 +26,22 @@ export function HoyCasa({
 }) {
   const dia = semana.dias.find((d) => d.fecha === hoy);
   const items = dia?.items ?? [];
+
+  if (dia?.pausa) {
+    return (
+      <div className="card casa-pausa-hoy">
+        <span className="casa-pausa-icono" aria-hidden="true">✈️</span>
+        <h2 className="display" style={{ fontSize: '1.5rem', margin: 0 }}>
+          Casa en <em>pausa</em>
+        </h2>
+        <p className="muted small" style={{ margin: 0 }}>
+          {dia.pausa.motivo || 'Estáis de viaje'}. Hoy no toca nada: no se suman ni se restan puntos, y el mantenimiento
+          espera a la vuelta.
+        </p>
+        {items.length > 0 && <div className="casa-lista">{items.map(tarjeta)}</div>}
+      </div>
+    );
+  }
   const rutina = items.filter((i) => i.cadencia === 'diaria');
   const toca = items.filter((i) => i.cadencia === 'semanal' || i.cadencia === 'periodica');
   const extras = items.filter((i) => i.cadencia === 'extra');

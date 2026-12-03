@@ -3151,6 +3151,63 @@ body.casa-arrastrando {
   font-size: 1.5rem;
 }
 
+/* Viajes: la casa en pausa. */
+.casa-tira-dia[data-pausa],
+.casa-dia[data-pausa] {
+  background: repeating-linear-gradient(-45deg, transparent 0 8px, color-mix(in srgb, var(--border) 45%, transparent) 8px 10px);
+  border-style: dashed;
+}
+
+.casa-dia[data-pausa] .casa-libre {
+  font-style: italic;
+}
+
+.casa-pausa-aviso {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  padding: 10px 14px;
+  border-radius: 16px;
+  border: 1px dashed var(--border);
+  background: var(--surface, transparent);
+  color: var(--ink);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.casa-pausa-hoy {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+  text-align: center;
+}
+
+.casa-pausa-hoy .casa-lista {
+  width: 100%;
+  text-align: left;
+}
+
+.casa-pausa-icono {
+  font-size: 2.4rem;
+}
+
+.casa-viaje {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 10px 12px;
+  border-radius: 14px;
+  border: 1px solid var(--border);
+}
+
+.casa-viaje[data-ahora] {
+  border-color: var(--primary);
+  background: var(--primary-soft);
+}
+
 /* En escritorio, las 7 columnas de lunes a domingo. */
 @media (min-width: 900px) {
   .casa-semana {

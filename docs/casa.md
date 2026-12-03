@@ -42,7 +42,7 @@ equivalente está en el apartado siguiente.
 
 ### Cómo está guardado hoy
 
-Dentro del documento compartido (`AppData`), cinco listas con `id` y `updatedAt`:
+Dentro del documento compartido (`AppData`), seis listas con `id` y `updatedAt`:
 
 - `tareasCasa`: el catálogo (`nombre`, `zona`, `minutos`, `pereza` 1 / 1,5 / 2, `cadencia`, `cadaDias`).
 - `registrosCasa`: cada tarea **en el calendario**, ya sea planificada, movida o hecha. Copia
@@ -51,6 +51,7 @@ Dentro del documento compartido (`AppData`), cinco listas con `id` y `updatedAt`
   por el planificador. `kudos` guarda `{persona: instante}`. Las extras se marcan con `extra: true`
   y no llevan `tareaId`.
 - `recompensasCasa`, `canjesCasa`, `cronicasCasa`.
+- `pausasCasa`: los viajes de los dos (`desde`, `hasta` incluidos y `motivo` opcional).
 
 **Instancias virtuales.** No se guarda una fila por cada día y cada diaria: el calendario las
 calcula y solo las guarda cuando alguien las toca. Por eso los ids son deterministas:
@@ -149,6 +150,17 @@ create table weekly_summaries (
 );
 ```
 
+```sql
+create table house_pauses (
+  id         text primary key,
+  household  uuid not null,
+  desde      date not null,
+  hasta      date not null check (hasta >= desde),   -- incluido
+  motivo     text,
+  updated_at timestamptz not null default now()
+);
+```
+
 Con Supabase se añadiría RLS por `household` en todas las tablas.
 
 ## 3. Reglas del motor (`src/lib/casa.ts`)
@@ -168,6 +180,13 @@ Con Supabase se añadiría RLS por `household` en todas las tablas.
   desde su ficha. Queda tachada en gris con quién la marcó, no suma puntos a nadie, no resta
   salud, no cuenta para el bonus de las diarias ni para la carga del día, y no se puede mover
   ni repartir. Sale en la bitácora y se deshace con *Sí aplica*.
+- **Viajes (casa en pausa)**: en los días de un viaje de los dos no hay diarias ni se
+  reparten semanales, y la IA tampoco puede poner nada en ellos. Lo pendiente que ya estaba
+  guardado en esos días se oculta y, si es una semanal, se vuelve a repartir en los días que
+  sí estáis (lo hecho y las extras se quedan). El reloj de las periódicas se para: los días
+  de viaje no cuentan para `cadaDias`, y una que vence durante el viaje pasa al primer día de
+  vuelta. Esos días no restan salud, *Hoy no llego* se los salta y no se puede arrastrar nada
+  a ellos.
 - **Salud de la casa**: empieza en 100. Resta 2 por cada diaria olvidada; 4, 6 u 8 por cada
   semanal pasada de su día, según la pereza; y 2 por cada día de retraso de una periódica,
   con un máximo de 10 por tarea.
@@ -222,6 +241,10 @@ Arriba están siempre la salud de la casa y la barra de equilibrio, y debajo cua
   borrar. Editar una tarea actualiza también lo pendiente de hoy en adelante, y borrarla
   quita lo pendiente pero deja lo hecho en la bitácora. Debajo está la tienda, también
   editable.
+
+**✈️ Viajes** abre la lista de viajes para añadir, editar o borrar periodos. Cuando hay uno
+en curso o empieza en 7 días o menos, sale un aviso encima. En *Semana* los días de viaje
+salen rayados con el motivo, y en *Hoy* se ve *Casa en pausa*.
 
 **+ Extra** sirve para apuntar algo con tus palabras ("ya he puesto el lavavajillas y…")
 o a mano. Desde ahí también se puede añadir la tarea al catálogo para que se repita.

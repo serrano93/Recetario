@@ -149,6 +149,7 @@ export function merge(local: AppData, remoto: AppData): AppData {
     recompensasCasa: mezclarLista(local.recompensasCasa ?? [], remoto.recompensasCasa ?? [], mapa),
     canjesCasa: mezclarLista(local.canjesCasa ?? [], remoto.canjesCasa ?? [], mapa),
     cronicasCasa: mezclarLista(local.cronicasCasa ?? [], remoto.cronicasCasa ?? [], mapa),
+    pausasCasa: mezclarLista(local.pausasCasa ?? [], remoto.pausasCasa ?? [], mapa),
     gastos,
     porConfirmar,
     deleted: lapidas,

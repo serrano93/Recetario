@@ -8,6 +8,7 @@ import { ExtraSheet, TareaSheet, TiendaSheet } from '../components/casa/Hojas.js
 import { HoyCasa } from '../components/casa/Hoy.js';
 import { BitacoraCasa } from '../components/casa/Bitacora.js';
 import { CatalogoCasa } from '../components/casa/Catalogo.js';
+import { ViajesSheet } from '../components/casa/Viajes.js';
 import { useStore } from '../store.js';
 import { useCasa } from '../lib/casaStore.js';
 import { personaDe } from '../lib/historial.js';
@@ -27,6 +28,8 @@ import {
   pendiente,
   lunesDe,
   NOMBRE_ZONA,
+  pausaDe,
+  rangoPausa,
   radar,
   salud,
   semanaCasa,
@@ -131,6 +134,7 @@ export function CasaView() {
   const [abierto, setAbierto] = useState<string | null>(null);
   const [extra, setExtra] = useState(false);
   const [tienda, setTienda] = useState(false);
+  const [viajes, setViajes] = useState(false);
   const [aviso, setAviso] = useState<{ texto: string; error?: boolean } | null>(null);
   const [ia, setIa] = useState<'plan' | 'cronica' | null>(null);
 
@@ -144,7 +148,7 @@ export function CasaView() {
   };
 
   const { doc, guardarRegistros } = casa;
-  const datos = useMemo(() => ({ tareas: doc.tareas, registros: doc.registros }), [doc.tareas, doc.registros]);
+  const datos = useMemo(() => ({ tareas: doc.tareas, registros: doc.registros, pausas: doc.pausas }), [doc.tareas, doc.registros, doc.pausas]);
   const semanaActual = useMemo(() => semanaCasa(datos, lunesHoy, hoy), [datos, lunesHoy, hoy]);
   const semana = useMemo(() => (lunes === lunesHoy ? semanaActual : semanaCasa(datos, lunes, hoy)), [datos, lunes, lunesHoy, hoy, semanaActual]);
   // Las barras de arriba: la semana que se mira en "Semana"; en lo demas, la actual.
@@ -177,7 +181,7 @@ export function CasaView() {
   const persona = (id?: string) => personas.find((p) => p.id === id);
 
   const moverA = (i: Instancia, fecha: string) => {
-    if (fecha < hoy || fecha === i.fecha) return;
+    if (fecha < hoy || fecha === i.fecha || pausaDe(fecha, doc.pausas)) return;
     guardarRegistros([{ ...soloRegistro(i), fecha }]);
   };
 
@@ -226,7 +230,7 @@ export function CasaView() {
     };
   }, [arrastrando]);
 
-  const destinoValido = (f: string) => !!drag && f >= hoy && f !== drag.item.fecha;
+  const destinoValido = (f: string) => !!drag && f >= hoy && f !== drag.item.fecha && !pausaDe(f, doc.pausas);
 
   /* --- Acciones --------------------------------------------------------- */
 
@@ -310,6 +314,10 @@ export function CasaView() {
     .filter((d) => d.fecha === hoy || d.fecha === addDays(hoy, -1))
     .flatMap((d) => d.items)
     .filter(pendiente);
+  // El viaje en curso o el siguiente que empieza en una semana o menos.
+  const proximoViaje = [...doc.pausas]
+    .filter((p) => p.hasta >= hoy && p.desde <= addDays(hoy, 7))
+    .sort((a, b) => a.desde.localeCompare(b.desde))[0];
   const deQuien = [...new Set(nuevas.map((g) => persona(g.de)?.name ?? g.de))].join(' y ');
 
   return (
@@ -433,7 +441,20 @@ export function CasaView() {
               <button type="button" className="chip chip-toggle" onClick={() => setTienda(true)}>
                 🎁 Tienda
               </button>
+              <button type="button" className="chip chip-toggle" onClick={() => setViajes(true)}>
+                ✈️ Viajes
+              </button>
             </div>
+
+            {proximoViaje && (
+              <button type="button" className="casa-pausa-aviso" onClick={() => setViajes(true)}>
+                <span aria-hidden="true">✈️</span>
+                <span className="grow small">
+                  <strong>{proximoViaje.desde <= hoy ? 'Casa en pausa' : 'Viaje a la vista'}</strong> · {proximoViaje.motivo || 'De viaje'} ·{' '}
+                  {rangoPausa(proximoViaje)}
+                </span>
+              </button>
+            )}
 
             {aviso && (
               <p className={`banner small ${aviso.error ? 'banner-error' : 'banner-ok'}`} role="status" style={{ margin: 0 }}>
@@ -458,12 +479,13 @@ export function CasaView() {
                         className="casa-tira-dia"
                         data-hoy={d.fecha === hoy || undefined}
                         data-pasado={d.fecha < hoy || undefined}
+                        data-pausa={d.pausa ? true : undefined}
                         data-destino={(drag && drag.destino === d.fecha && destinoValido(d.fecha)) || undefined}
                         data-valido={(drag && destinoValido(d.fecha)) || undefined}
                       >
                         <span className="casa-tira-letra">{dayName(d.fecha, true).slice(0, 2)}</span>
                         <strong>{dayNumber(d.fecha)}</strong>
-                        <span className="casa-tira-carga">{d.minutos}′</span>
+                        <span className="casa-tira-carga">{d.pausa ? '✈️' : `${d.minutos}′`}</span>
                         <span className="casa-tira-progreso" aria-hidden="true">
                           <span style={{ width: `${d.items.length ? (hechas / Math.max(cuentan, 1)) * 100 : 0}%` }} />
                         </span>
@@ -493,6 +515,7 @@ export function CasaView() {
                       data-dia={d.fecha}
                       className="casa-dia"
                       data-hoy={d.fecha === hoy || undefined}
+                      data-pausa={d.pausa ? true : undefined}
                       data-destino={(drag && drag.destino === d.fecha && destinoValido(d.fecha)) || undefined}
                       aria-label={`${dayName(d.fecha)} ${dayNumber(d.fecha)}`}
                     >
@@ -501,11 +524,11 @@ export function CasaView() {
                           {d.fecha === hoy ? 'Hoy' : MAYUS(dayName(d.fecha))} <span className="muted">{dayNumber(d.fecha)}</span>
                         </h3>
                         <span className="tiny muted">
-                          {d.minutos} min · {d.puntos} pts{d.bonus ? ' · 🎉' : ''}
+                          {d.pausa ? `✈️ ${d.pausa.motivo || 'De viaje'}` : `${d.minutos} min · ${d.puntos} pts${d.bonus ? ' · 🎉' : ''}`}
                         </span>
                       </header>
                       <div className="casa-lista">
-                        {d.items.length === 0 && <p className="tiny muted casa-libre">Día libre</p>}
+                        {d.items.length === 0 && <p className="tiny muted casa-libre">{d.pausa ? 'Casa en pausa' : 'Día libre'}</p>}
                         {d.items.map(tarjeta(true))}
                       </div>
                     </section>
@@ -614,7 +637,7 @@ export function CasaView() {
           personas={personas}
           yo={yo}
           hoy={hoy}
-          dias={rangeFrom(lunesDe(item.fecha), 7)}
+          dias={rangeFrom(lunesDe(item.fecha), 7).filter((f) => !pausaDe(f, doc.pausas))}
           ultima={item.tareaId ? ultimaVez(doc.registros, item.tareaId) : undefined}
           onCompletar={(quien) => {
             guardarRegistros([completar(item, quien)]);
@@ -657,6 +680,19 @@ export function CasaView() {
             guardarRegistros([r]);
           }}
           onClose={() => setExtra(false)}
+        />
+      )}
+
+      {viajes && (
+        <ViajesSheet
+          pausas={doc.pausas}
+          hoy={hoy}
+          onGuardar={(p) => {
+            casa.guardarPausa(p);
+            setAviso({ texto: 'Viaje guardado. Lo pendiente se recoloca solo en los días que estéis en casa.' });
+          }}
+          onBorrar={casa.borrarPausa}
+          onClose={() => setViajes(false)}
         />
       )}
 

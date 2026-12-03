@@ -178,6 +178,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
           recompensasCasa: prev.recompensasCasa,
           canjesCasa: prev.canjesCasa,
           cronicasCasa: prev.cronicasCasa,
+          pausasCasa: prev.pausasCasa,
           deleted: prev.deleted,
           updatedAt: new Date().toISOString(),
         },

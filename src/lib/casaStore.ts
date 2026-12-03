@@ -1,5 +1,5 @@
 import { useCallback, useMemo, useState } from 'react';
-import type { CanjeCasa, CronicaCasa, RecompensaCasa, RegistroCasa, TareaCasa } from '../types.js';
+import type { CanjeCasa, CronicaCasa, PausaCasa, RecompensaCasa, RegistroCasa, TareaCasa } from '../types.js';
 import { useStore } from '../store.js';
 import { conLapidas, sellar } from './merge.js';
 import { CATALOGO_BASE, ejemplo, RECOMPENSAS_BASE, soloRegistro } from './casa.js';
@@ -12,6 +12,7 @@ export interface DocCasa {
   recompensas: RecompensaCasa[];
   canjes: CanjeCasa[];
   cronicas: CronicaCasa[];
+  pausas: PausaCasa[];
 }
 
 const upsert = <T extends { id: string }>(lista: T[], nuevos: T[]): T[] => {
@@ -38,8 +39,9 @@ export function useCasa() {
       recompensas: data.recompensasCasa?.length ? data.recompensasCasa : RECOMPENSAS_BASE,
       canjes: data.canjesCasa ?? [],
       cronicas: data.cronicasCasa ?? [],
+      pausas: data.pausasCasa ?? [],
     }),
-    [data.tareasCasa, data.registrosCasa, data.recompensasCasa, data.canjesCasa, data.cronicasCasa],
+    [data.tareasCasa, data.registrosCasa, data.recompensasCasa, data.canjesCasa, data.cronicasCasa, data.pausasCasa],
   );
 
   const doc = demo ?? real;
@@ -58,6 +60,7 @@ export function useCasa() {
           recompensas: prev.recompensasCasa ?? [],
           canjes: prev.canjesCasa ?? [],
           cronicas: prev.cronicasCasa ?? [],
+          pausas: prev.pausasCasa ?? [],
         };
         const n = fn(actual);
         return {
@@ -67,6 +70,7 @@ export function useCasa() {
           recompensasCasa: n.recompensas,
           canjesCasa: n.canjes,
           cronicasCasa: n.cronicas,
+          pausasCasa: n.pausas,
           deleted: borrados.length ? conLapidas(prev, borrados) : prev.deleted,
         };
       });
@@ -80,7 +84,7 @@ export function useCasa() {
       demo: demo !== null,
       entrarDemo: () => {
         const e = ejemplo(today(), data.people);
-        setDemo({ tareas: e.tareas, registros: e.registros, recompensas: RECOMPENSAS_BASE, canjes: e.canjes, cronicas: [] });
+        setDemo({ tareas: e.tareas, registros: e.registros, recompensas: RECOMPENSAS_BASE, canjes: e.canjes, cronicas: [], pausas: [] });
       },
       salirDemo: () => setDemo(null),
       /** Crea o actualiza registros (completar, mover, gracias...). */
@@ -119,6 +123,9 @@ export function useCasa() {
       empezarCatalogo: () => mutar((d) => ({ ...d, tareas: upsert(d.tareas, CATALOGO_BASE.map((x) => sellar(x))) })),
       canjear: (c: CanjeCasa) => mutar((d) => ({ ...d, canjes: [...d.canjes, sellar(c)] })),
       guardarCronica: (c: CronicaCasa) => mutar((d) => ({ ...d, cronicas: upsert(d.cronicas, [sellar(c)]) })),
+      /** Un viaje: esos dias no toca nada (lo pendiente se recoloca solo al volver). */
+      guardarPausa: (p: PausaCasa) => mutar((d) => ({ ...d, pausas: upsert(d.pausas, [sellar(p)]) })),
+      borrarPausa: (id: string) => mutar((d) => ({ ...d, pausas: d.pausas.filter((x) => x.id !== id) }), [id]),
     }),
     [doc, demo, mutar, data.people],
   );

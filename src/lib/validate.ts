@@ -3,6 +3,7 @@ import type {
   AjustesGoogle,
   CanjeCasa,
   CronicaCasa,
+  PausaCasa,
   PerezaCasa,
   RecompensaCasa,
   RegistroCasa,
@@ -557,6 +558,21 @@ export function parseCronicaCasa(v: unknown, peopleIds: Set<string>): CronicaCas
   };
 }
 
+export function parsePausaCasa(v: unknown): PausaCasa | null {
+  if (!isRecord(v)) return null;
+  let desde = asString(v.desde);
+  let hasta = asString(v.hasta);
+  if (!ISO_RE.test(desde) || !ISO_RE.test(hasta)) return null;
+  if (hasta < desde) [desde, hasta] = [hasta, desde];
+  return {
+    id: asString(v.id).trim() || `pz_${desde}`,
+    desde,
+    hasta,
+    motivo: corto(v.motivo, 80) || undefined,
+    updatedAt: asString(v.updatedAt) || undefined,
+  };
+}
+
 function parseTombstones(v: unknown): Tombstone[] {
   return asArray(v)
     .map((x) => {
@@ -635,6 +651,7 @@ export function sanitize(input: unknown): ValidationResult {
   const recompensasCasa = lista(raw.recompensasCasa, parseRecompensaCasa);
   const canjesCasa = lista(raw.canjesCasa, (x) => parseCanjeCasa(x, peopleIds));
   const cronicasCasa = lista(raw.cronicasCasa, (x) => parseCronicaCasa(x, peopleIds));
+  const pausasCasa = lista(raw.pausasCasa, parsePausaCasa);
 
   const gastosRaw = asArray(raw.gastos);
   const gastos = gastosRaw.map((v) => parseGasto(v, peopleIds)).filter((x): x is Gasto => x !== null);
@@ -661,6 +678,7 @@ export function sanitize(input: unknown): ValidationResult {
       recompensasCasa,
       canjesCasa,
       cronicasCasa,
+      pausasCasa,
       gastos,
       porConfirmar: asArray(raw.porConfirmar)
         .map((v) => parseGasto(v, peopleIds))

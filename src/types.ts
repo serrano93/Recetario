@@ -370,6 +370,16 @@ export interface CronicaCasa {
   updatedAt?: string;
 }
 
+/** Casa: un viaje de los dos. Esos dias no toca nada ni cuentan para nada. */
+export interface PausaCasa {
+  id: string;
+  /** Primer y ultimo dia de la pausa, incluidos (YYYY-MM-DD). */
+  desde: string;
+  hasta: string;
+  motivo?: string;
+  updatedAt?: string;
+}
+
 /**
  * Lapida de algo borrado.
  *
@@ -451,6 +461,8 @@ export interface AppData {
   canjesCasa?: CanjeCasa[];
   /** Casa: cronicas semanales de la IA. */
   cronicasCasa?: CronicaCasa[];
+  /** Casa: viajes en los que todo se pausa. */
+  pausasCasa?: PausaCasa[];
   /** Ingredientes marcados como comprados (clave normalizada del ingrediente). */
   compradosIds: string[];
   /**

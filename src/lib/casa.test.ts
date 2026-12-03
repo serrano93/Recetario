@@ -22,6 +22,7 @@ import {
   salud,
   saldo,
   semanaCasa,
+  siguienteActivo,
   vencimiento,
 } from './casa.js';
 import { defaultPeople } from './validate.js';
@@ -332,5 +333,71 @@ describe('no aplica', () => {
     const r = marcarNoAplica(hecha('a', HOY, 'javi', { hechoPor: undefined, hechoEn: undefined }), 'andrea');
     expect(sanitize({ registrosCasa: [r] }).data.registrosCasa?.[0].noAplica?.por).toBe('andrea');
     expect(sanitize({ registrosCasa: [{ ...hecha('a', HOY), noAplica: r.noAplica }] }).data.registrosCasa?.[0].noAplica).toBeUndefined();
+  });
+});
+
+describe('viajes (casa en pausa)', () => {
+  // Jueves 3 a sabado 5 fuera.
+  const viaje = { desde: '2026-12-03', hasta: '2026-12-05', motivo: 'Lisboa' };
+  const cama = tarea('cama', { cadencia: 'diaria', cadaDias: 1, minutos: 5 });
+
+  it('los dias de viaje no tienen diarias ni semanales y salen marcados', () => {
+    const tareas = [cama, ...['a', 'b', 'c'].map((id) => tarea(id, { minutos: 30 }))];
+    const s = semanaCasa({ tareas, registros: [hecha('cama', '2026-11-29')], pausas: [viaje] }, LUNES, HOY);
+    const fuera = s.dias.filter((d) => d.pausa);
+    expect(fuera.map((d) => d.fecha)).toEqual(['2026-12-03', '2026-12-04', '2026-12-05']);
+    expect(fuera.every((d) => d.items.length === 0 && d.minutos === 0)).toBe(true);
+    expect(fuera[0].pausa?.motivo).toBe('Lisboa');
+    // Las semanales caen en miercoles o domingo.
+    expect(s.porGuardar.every((r) => r.fecha === HOY || r.fecha === '2026-12-06')).toBe(true);
+    expect(s.porGuardar).toHaveLength(3);
+  });
+
+  it('lo pendiente ya guardado en un dia de viaje se recoloca; lo hecho se queda', () => {
+    const pendiente = { ...hecha('a', '2026-12-04'), id: idSemanal('a', LUNES), hechoPor: undefined, hechoEn: undefined };
+    const extra = { ...hecha('x', '2026-12-04', 'andrea'), tareaId: undefined, extra: true, id: 'ex' };
+    const s = semanaCasa({ tareas: [tarea('a')], registros: [pendiente, extra], pausas: [viaje] }, LUNES, HOY);
+    expect(s.dias[4].items.map((i) => i.id)).toEqual(['ex']);
+    expect(s.porGuardar.map((r) => r.id)).toEqual([idSemanal('a', LUNES)]);
+    expect(s.porGuardar[0].fecha).not.toBe('2026-12-04');
+  });
+
+  it('el reloj de las periodicas se para durante el viaje', () => {
+    const t = tarea('horno', { cadencia: 'periodica', cadaDias: 3 });
+    const registros = [hecha('horno', '2026-12-01')];
+    expect(vencimiento(t, registros, HOY)).toBe('2026-12-04');
+    // 2 de diciembre cuenta, 3-5 no: el tercer dia en casa es el 7.
+    expect(vencimiento(t, registros, HOY, [viaje])).toBe('2026-12-07');
+    // Nunca hecha y hoy de viaje: toca el primer dia de vuelta.
+    expect(vencimiento(t, [], '2026-12-04', [viaje])).toBe('2026-12-06');
+    expect(siguienteActivo('2026-12-03', [viaje, { desde: '2026-12-06', hasta: '2026-12-06' }])).toBe('2026-12-07');
+  });
+
+  it('un comodin que vence en el viaje pasa al dia de vuelta', () => {
+    const t = tarea('horno', { cadencia: 'periodica', cadaDias: 30 });
+    const s = semanaCasa({ tareas: [t], registros: [hecha('horno', '2026-11-02')], pausas: [{ desde: '2026-12-01', hasta: '2026-12-03' }] }, LUNES, HOY);
+    // Vencia el 2; los 3 dias de pausa (1, 2 y 3) no corren: vence el 5.
+    expect(s.comodines[0].fecha).toBe('2026-12-05');
+  });
+
+  it('los dias de viaje no restan salud', () => {
+    const datos = { tareas: [cama], registros: [hecha('cama', '2026-11-29')], pausas: [{ desde: LUNES, hasta: '2026-12-01' }] };
+    expect(salud(semanaCasa(datos, LUNES, HOY), datos, HOY)).toBe(100);
+  });
+
+  it('hoy no llego salta los dias de viaje', () => {
+    const tareas = [tarea('fregar', { minutos: 30 })];
+    const registros = [hecha('fregar', '2026-11-25'), { ...hecha('fregar', HOY), id: 'p', hechoPor: undefined, hechoEn: undefined }];
+    const movidas = hoyNoLlego({ tareas, registros, pausas: [viaje] }, HOY);
+    expect(movidas).toHaveLength(1);
+    expect(movidas[0].fecha >= '2026-12-06').toBe(true);
+  });
+
+  it('sobrevive al saneado y a la fusion', () => {
+    const p = { id: 'pz1', desde: '2026-12-10', hasta: '2026-12-03', motivo: 'Al reves', updatedAt: '2026-12-01T00:00:00Z' };
+    const limpio = sanitize({ pausasCasa: [p, { id: 'mal', desde: 'ayer', hasta: 'hoy' }] }).data;
+    expect(limpio.pausasCasa).toEqual([{ ...p, desde: '2026-12-03', hasta: '2026-12-10' }]);
+    const a = { ...limpio, pausasCasa: [] };
+    expect(merge(a, limpio).pausasCasa).toHaveLength(1);
   });
 });
