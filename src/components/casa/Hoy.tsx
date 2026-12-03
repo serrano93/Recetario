@@ -1,6 +1,6 @@
 import type { ReactNode } from 'react';
 import type { Person } from '../../types.js';
-import { BONUS_DIA } from '../../lib/casa.js';
+import { BONUS_DIA, pendiente } from '../../lib/casa.js';
 import type { Instancia, SemanaCasa } from '../../lib/casa.js';
 import { formatLong } from '../../lib/dates.js';
 import { Mini } from './Tarjeta.js';
@@ -32,10 +32,11 @@ export function HoyCasa({
   const atras = semana.dias
     .filter((d) => d.fecha < hoy)
     .flatMap((d) => d.items)
-    .filter((i) => !i.hechoPor && i.cadencia !== 'diaria' && i.cadencia !== 'extra');
+    .filter((i) => pendiente(i) && i.cadencia !== 'diaria' && i.cadencia !== 'extra');
   const hechasRutina = rutina.filter((i) => i.hechoPor).length;
-  const pendientesToca = toca.filter((i) => !i.hechoPor);
-  const minutosPendientes = [...rutina, ...toca].filter((i) => !i.hechoPor).reduce((s, i) => s + i.minutos, 0);
+  const rutinaQueCuenta = rutina.filter((i) => !i.noAplica).length;
+  const pendientesToca = toca.filter(pendiente);
+  const minutosPendientes = [...rutina, ...toca].filter(pendiente).reduce((s, i) => s + i.minutos, 0);
   const deHoy = (id: string) => items.filter((i) => i.hechoPor === id).reduce((s, i) => s + i.puntos, 0);
 
   return (
@@ -66,7 +67,7 @@ export function HoyCasa({
         <div className="section-title">
           <h2>Rutina diaria</h2>
           <span className="small muted">
-            {hechasRutina}/{rutina.length}
+            {hechasRutina}/{rutinaQueCuenta}
             {dia?.bonus ? ` · 🎉 +${BONUS_DIA} equipo` : ` · todas = +${BONUS_DIA}`}
           </span>
         </div>

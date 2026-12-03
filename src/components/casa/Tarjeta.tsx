@@ -96,6 +96,17 @@ export function Tarjeta({
     );
   }
 
+  if (item.noAplica) {
+    return (
+      <div className="casa-tarjeta no-aplica" data-cadencia={item.cadencia}>
+        <button type="button" className="casa-cuerpo" onClick={onAbrir}>
+          <span className="casa-titulo">{item.titulo}</span>
+          <span className="casa-meta">🚫 No aplica · lo marcó {persona(item.noAplica.por)?.name ?? '—'}</span>
+        </button>
+      </div>
+    );
+  }
+
   const tarde = item.fecha < hoy;
   return (
     <div

@@ -493,6 +493,10 @@ export function parseRegistroCasa(v: unknown, peopleIds: Set<string>): RegistroC
     hechoPor: hecho ? hechoPor : undefined,
     hechoEn: hecho && !Number.isNaN(Date.parse(hechoEn)) ? hechoEn : hecho ? `${fecha}T12:00:00.000Z` : undefined,
     extra: v.extra === true ? true : undefined,
+    noAplica:
+      !hecho && isRecord(v.noAplica) && peopleIds.has(asString(v.noAplica.por)) && !Number.isNaN(Date.parse(asString(v.noAplica.en)))
+        ? { por: asString(v.noAplica.por), en: asString(v.noAplica.en) }
+        : undefined,
     kudos: parseKudos(v.kudos, peopleIds),
     updatedAt: asString(v.updatedAt) || undefined,
   };

@@ -164,6 +164,10 @@ Con Supabase se añadiría RLS por `household` en todas las tablas.
   día real en que se hizo, no el planificado.
 - **Hoy no llego**: lo de hoy que no es diaria ni lleva ya 3 días o más de retraso pasa al
   más ligero de los 3 días siguientes.
+- **No aplica**: una tarea que ese día no toca (cenáis fuera y no hay que cocinar) se marca
+  desde su ficha. Queda tachada en gris con quién la marcó, no suma puntos a nadie, no resta
+  salud, no cuenta para el bonus de las diarias ni para la carga del día, y no se puede mover
+  ni repartir. Sale en la bitácora y se deshace con *Sí aplica*.
 - **Salud de la casa**: empieza en 100. Resta 2 por cada diaria olvidada; 4, 6 u 8 por cada
   semanal pasada de su día, según la pereza; y 2 por cada día de retraso de una periódica,
   con un máximo de 10 por tarea.

@@ -27,6 +27,7 @@ export function TareaSheet({
   onDeshacer,
   onMover,
   onKudos,
+  onNoAplica,
   onBorrar,
   onClose,
 }: {
@@ -41,6 +42,7 @@ export function TareaSheet({
   onDeshacer: () => void;
   onMover: (fecha: string) => void;
   onKudos: () => void;
+  onNoAplica: () => void;
   onBorrar?: () => void;
   onClose: () => void;
 }) {
@@ -63,7 +65,22 @@ export function TareaSheet({
           {ultima?.hechoEn && ` · Última vez: ${nombre(ultima.hechoPor)}, ${haceDias(ultima.hechoEn, hoy)}`}
         </p>
 
-        {autor ? (
+        {item.noAplica ? (
+          <>
+            <div className="casa-hecha-por casa-no-aplica-info">
+              <span className="casa-emoji" aria-hidden="true">🚫</span>
+              <div className="grow">
+                <strong>No aplica</strong>
+                <div className="small muted">
+                  Lo marcó {nombre(item.noAplica.por)}. No suma puntos a nadie ni resta salud.
+                </div>
+              </div>
+            </div>
+            <button type="button" className="btn btn-lg" onClick={onDeshacer}>
+              Sí aplica: volver a pendiente
+            </button>
+          </>
+        ) : autor ? (
           <>
             <div className="casa-hecha-por" style={{ ['--autor' as string]: autor.color }}>
               <Mini persona={autor} size={32} />
@@ -102,6 +119,12 @@ export function TareaSheet({
                 ))}
               </div>
             </div>
+            <button type="button" className="btn" onClick={onNoAplica}>
+              🚫 No aplica {item.cadencia === 'diaria' ? 'hoy' : 'esta vez'}
+            </button>
+            <p className="tiny muted" style={{ margin: '-6px 0 0' }}>
+              Para cuando no toca (cenáis fuera, no hay que cocinar…): no suma a nadie ni resta salud.
+            </p>
             {sePuedeMover(item) && (
               <div className="field">
                 <label>Mover a otro día</label>

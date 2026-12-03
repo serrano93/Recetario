@@ -23,6 +23,8 @@ import {
   EQUILIBRIO,
   haceDias,
   hoyNoLlego,
+  marcarNoAplica,
+  pendiente,
   lunesDe,
   NOMBRE_ZONA,
   radar,
@@ -280,7 +282,7 @@ export function CasaView() {
   };
 
   const ultimaDe = (i: Instancia) => {
-    if (i.hechoPor || !i.tareaId || i.cadencia === 'diaria') return undefined;
+    if (i.hechoPor || i.noAplica || !i.tareaId || i.cadencia === 'diaria') return undefined;
     const u = ultimaVez(doc.registros, i.tareaId);
     return u?.hechoEn ? { quien: persona(u.hechoPor), cuando: haceDias(u.hechoEn, hoy) } : { cuando: 'nunca' };
   };
@@ -307,7 +309,7 @@ export function CasaView() {
   const pendientesHoy = semanaActual.dias
     .filter((d) => d.fecha === hoy || d.fecha === addDays(hoy, -1))
     .flatMap((d) => d.items)
-    .filter((i) => !i.hechoPor);
+    .filter(pendiente);
   const deQuien = [...new Set(nuevas.map((g) => persona(g.de)?.name ?? g.de))].join(' y ');
 
   return (
@@ -447,6 +449,7 @@ export function CasaView() {
                 <div className="casa-tira" role="group" aria-label="Carga de cada día">
                   {semana.dias.map((d) => {
                     const hechas = d.items.filter((i) => i.hechoPor).length;
+                    const cuentan = d.items.filter((i) => !i.noAplica).length;
                     return (
                       <a
                         key={d.fecha}
@@ -462,10 +465,10 @@ export function CasaView() {
                         <strong>{dayNumber(d.fecha)}</strong>
                         <span className="casa-tira-carga">{d.minutos}′</span>
                         <span className="casa-tira-progreso" aria-hidden="true">
-                          <span style={{ width: `${d.items.length ? (hechas / d.items.length) * 100 : 0}%` }} />
+                          <span style={{ width: `${d.items.length ? (hechas / Math.max(cuentan, 1)) * 100 : 0}%` }} />
                         </span>
                         <span className="sr-only">
-                          {hechas} de {d.items.length} hechas
+                          {hechas} de {cuentan} hechas
                         </span>
                       </a>
                     );
@@ -626,6 +629,10 @@ export function CasaView() {
             setAbierto(null);
           }}
           onKudos={() => guardarRegistros([alternarKudos(item, yo)])}
+          onNoAplica={() => {
+            guardarRegistros([marcarNoAplica(item, yo)]);
+            setAbierto(null);
+          }}
           onBorrar={
             item.cadencia === 'extra'
               ? () => {

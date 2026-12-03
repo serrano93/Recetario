@@ -103,6 +103,11 @@ export function BitacoraCasa({
                             ❤ <strong>{quien?.name}</strong> dio las gracias a {persona(e.para)?.name} por «{e.texto}»
                           </>
                         )}
+                        {e.tipo === 'noaplica' && (
+                          <>
+                            🚫 <strong>{quien?.name}</strong> marcó «{e.texto}» como no aplica
+                          </>
+                        )}
                         {e.tipo === 'canje' && (
                           <>
                             🎁 <strong>{quien?.name}</strong> canjeó «{e.texto}»

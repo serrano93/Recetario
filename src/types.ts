@@ -325,6 +325,12 @@ export interface RegistroCasa {
   hechoEn?: string;
   /** Apuntada sobre la marcha con "+ Extra". */
   extra?: boolean;
+  /**
+   * "No aplica": ese dia no tocaba (cenamos fuera, no hay que cocinar). No
+   * suma a nadie, no resta salud y no cuenta para el bonus de las diarias.
+   * Guarda quien lo marco y cuando, para que se vea en la bitacora.
+   */
+  noAplica?: { por: PersonId; en: string };
   /** Gracias recibidas: quien las dio y cuando. Cada uno las suyas. */
   kudos?: Record<PersonId, string>;
   updatedAt?: string;

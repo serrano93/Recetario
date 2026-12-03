@@ -9,6 +9,9 @@ import {
   balance,
   CATALOGO_BASE,
   completar,
+  deshacer,
+  marcarNoAplica,
+  sePuedeMover,
   ejemplo,
   hoyNoLlego,
   idSemanal,
@@ -292,5 +295,42 @@ describe('trabajoDominical', () => {
     const r = await trabajoDominical(data(), '2026-12-06', ia);
     expect(r.registros.find((x) => x.tareaId === 'a')).toMatchObject({ fecha: '2026-12-10', para: 'andrea' });
     expect(r.registros.find((x) => x.tareaId === 'b')?.para).toBe('javi');
+  });
+});
+
+describe('no aplica', () => {
+  const cena = tarea('cena', { cadencia: 'diaria', cadaDias: 1, minutos: 40, pereza: 1.5 });
+  const cama = tarea('cama', { cadencia: 'diaria', cadaDias: 1, minutos: 5 });
+
+  it('no suma a nadie, no resta salud ni bloquea el bonus del dia', () => {
+    const base = { ...hecha('cena', LUNES), id: `rc_cena_${LUNES}`, hechoPor: undefined, hechoEn: undefined };
+    const registros = [
+      marcarNoAplica(base, 'javi', new Date('2026-11-30T20:00:00')),
+      { ...hecha('cama', LUNES, 'andrea', { minutos: 5 }), id: `rc_cama_${LUNES}` },
+      hecha('cama', '2026-11-29'),
+    ];
+    const datos = { tareas: [cena, cama], registros };
+    const s = semanaCasa(datos, LUNES, HOY);
+    expect(s.dias[0].bonus).toBe(true);
+    expect(s.dias[0].minutos).toBe(5);
+    const b = balance(s, personas);
+    expect(b.aportes.find((a) => a.persona === 'javi')?.puntos).toBe(0);
+    // Martes sin hacer nada: cena y cama restan 2 cada una; el lunes no resta.
+    expect(salud(s, datos, HOY)).toBe(96);
+  });
+
+  it('se deshace y queda pendiente; no se puede mover; sale en la bitacora', () => {
+    const r = marcarNoAplica(hecha('a', HOY, 'javi', { hechoPor: undefined, hechoEn: undefined }), 'andrea', new Date('2026-12-02T10:00:00'));
+    expect(r.hechoPor).toBeUndefined();
+    expect(deshacer(r).noAplica).toBeUndefined();
+    const s = semanaCasa({ tareas: [tarea('a')], registros: [r] }, LUNES, HOY);
+    expect(sePuedeMover(s.dias[2].items[0])).toBe(false);
+    expect(bitacora([r], [], LUNES, HOY)[0]).toMatchObject({ tipo: 'noaplica', quien: 'andrea' });
+  });
+
+  it('sobrevive al saneado y una hecha no puede estar a la vez como no aplica', () => {
+    const r = marcarNoAplica(hecha('a', HOY, 'javi', { hechoPor: undefined, hechoEn: undefined }), 'andrea');
+    expect(sanitize({ registrosCasa: [r] }).data.registrosCasa?.[0].noAplica?.por).toBe('andrea');
+    expect(sanitize({ registrosCasa: [{ ...hecha('a', HOY), noAplica: r.noAplica }] }).data.registrosCasa?.[0].noAplica).toBeUndefined();
   });
 });

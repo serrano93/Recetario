@@ -3417,3 +3417,23 @@ body.casa-arrastrando {
 .casa-cronica-pasada p {
   margin: 8px 0 0;
 }
+
+/* "No aplica": tachada y en gris, sin color de nadie. */
+.casa-tarjeta.no-aplica {
+  border-style: dashed;
+  background: var(--surface-2);
+  opacity: 0.7;
+}
+
+.casa-tarjeta.no-aplica .casa-titulo {
+  text-decoration: line-through;
+  color: var(--muted);
+}
+
+.casa-no-aplica-info {
+  background: var(--surface-2);
+}
+
+.casa-timeline li[data-tipo='noaplica'] {
+  color: var(--muted);
+}

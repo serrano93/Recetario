@@ -315,12 +315,13 @@ export function semanaCasa({ tareas, registros }: DatosCasa, lunes: string, hoy:
     const items = porDia.get(fecha)!.sort(
       (a, b) => orden[a.cadencia] - orden[b.cadencia] || a.titulo.localeCompare(b.titulo, 'es'),
     );
-    const diarias = items.filter((i) => i.cadencia === 'diaria');
+    const cuentan = items.filter((i) => !i.noAplica);
+    const diarias = cuentan.filter((i) => i.cadencia === 'diaria');
     return {
       fecha,
       items,
-      minutos: items.reduce((s, i) => s + i.minutos, 0),
-      puntos: items.reduce((s, i) => s + i.puntos, 0),
+      minutos: cuentan.reduce((s, i) => s + i.minutos, 0),
+      puntos: cuentan.reduce((s, i) => s + i.puntos, 0),
       bonus: diarias.length > 0 && diarias.every((i) => i.hechoPor),
     };
   });
@@ -395,7 +396,7 @@ export function salud(semana: SemanaCasa, { tareas, registros }: DatosCasa, hoy:
   for (const d of semana.dias) {
     if (d.fecha >= hoy || d.fecha < inicio) continue;
     for (const i of d.items) {
-      if (i.hechoPor || i.cadencia === 'extra') continue;
+      if (i.hechoPor || i.noAplica || i.cadencia === 'extra') continue;
       resta += i.cadencia === 'diaria' ? 2 : 4 * i.pereza;
     }
   }
@@ -446,9 +447,18 @@ export function completar(i: RegistroCasa, quien: PersonId, ahora = new Date()):
   return { ...soloRegistro(i), hechoPor: quien, hechoEn: ahora.toISOString() };
 }
 
+/** Deshace "hecha" y "no aplica": vuelve a estar pendiente. */
 export function deshacer(i: RegistroCasa): RegistroCasa {
-  return { ...soloRegistro(i), hechoPor: undefined, hechoEn: undefined };
+  return { ...soloRegistro(i), hechoPor: undefined, hechoEn: undefined, noAplica: undefined };
 }
+
+/** Ese dia no tocaba. Se queda en el calendario tachada, sin autor ni puntos. */
+export function marcarNoAplica(i: RegistroCasa, quien: PersonId, ahora = new Date()): RegistroCasa {
+  return { ...soloRegistro(i), hechoPor: undefined, hechoEn: undefined, kudos: undefined, noAplica: { por: quien, en: ahora.toISOString() } };
+}
+
+/** Ni hecha ni descartada: lo que de verdad queda por hacer. */
+export const pendiente = (i: RegistroCasa) => !i.hechoPor && !i.noAplica;
 
 /** Las gracias van y vienen con un toque. Quitar guarda '' para que la fusion no las devuelva. */
 export function alternarKudos(i: RegistroCasa, quien: PersonId, ahora = new Date()): RegistroCasa {
@@ -463,14 +473,14 @@ export function tieneKudos(i: RegistroCasa, quien: PersonId): boolean {
 
 /** Quita lo que solo existe en pantalla (cadencia, puntos...) antes de guardar. */
 export function soloRegistro(i: RegistroCasa | Instancia): RegistroCasa {
-  const { id, tareaId, titulo, zona, fecha, minutos, pereza, para, hechoPor, hechoEn, extra, kudos, updatedAt } = i;
-  const r: RegistroCasa = { id, tareaId, titulo, zona, fecha, minutos, pereza, para, hechoPor, hechoEn, extra, kudos, updatedAt };
+  const { id, tareaId, titulo, zona, fecha, minutos, pereza, para, hechoPor, hechoEn, extra, noAplica, kudos, updatedAt } = i;
+  const r: RegistroCasa = { id, tareaId, titulo, zona, fecha, minutos, pereza, para, hechoPor, hechoEn, extra, noAplica, kudos, updatedAt };
   for (const k of Object.keys(r) as (keyof RegistroCasa)[]) if (r[k] === undefined) delete r[k];
   return r;
 }
 
 /** Una diaria no se mueve: es de ese dia. */
-export const sePuedeMover = (i: Instancia) => i.cadencia !== 'diaria' && !i.hechoPor;
+export const sePuedeMover = (i: Instancia) => i.cadencia !== 'diaria' && pendiente(i);
 
 /**
  * "Hoy no llego": lo no urgente de hoy pasa a los huecos mas ligeros de los
@@ -484,7 +494,7 @@ export function hoyNoLlego(datos: DatosCasa, hoy: string): RegistroCasa[] {
   const semanas = [...new Set(siguientes.map(lunesDe))];
   for (const l of semanas) {
     for (const d of semanaCasa(datos, l, hoy).dias) {
-      if (carga.has(d.fecha)) carga.set(d.fecha, d.items.filter((i) => !i.hechoPor).reduce((s, i) => s + i.minutos, 0));
+      if (carga.has(d.fecha)) carga.set(d.fecha, d.items.filter(pendiente).reduce((s, i) => s + i.minutos, 0));
     }
   }
   const hoyDia = semanaCasa(datos, lunesDe(hoy), hoy).dias.find((d) => d.fecha === hoy)!;
@@ -637,7 +647,7 @@ export function asignarPersonas(
 
 /* --- Bitacora ------------------------------------------------------------ */
 
-export type TipoEntrada = 'hecha' | 'gracias' | 'canje';
+export type TipoEntrada = 'hecha' | 'gracias' | 'canje' | 'noaplica';
 
 export interface EntradaBitacora {
   clave: string;
@@ -679,6 +689,10 @@ export function bitacora(registros: RegistroCasa[], canjes: CanjeCasa[], desde: 
       if (!at || de === r.hechoPor || !dentro(at)) continue;
       salida.push({ clave: `k_${r.id}_${de}`, tipo: 'gracias', instante: at, quien: de, para: r.hechoPor, texto: r.titulo, registroId: r.id });
     }
+  }
+  for (const r of registros) {
+    if (!r.noAplica || !dentro(r.noAplica.en)) continue;
+    salida.push({ clave: `n_${r.id}`, tipo: 'noaplica', instante: r.noAplica.en, quien: r.noAplica.por, texto: r.titulo, registroId: r.id });
   }
   for (const c of canjes) {
     if (c.fecha < desde || c.fecha > hasta) continue;
