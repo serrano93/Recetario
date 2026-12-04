@@ -3455,6 +3455,49 @@ body.casa-arrastrando {
   font-variant-numeric: tabular-nums;
 }
 
+.casa-timeline li {
+  flex-wrap: wrap;
+}
+
+.casa-borrar {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 30px;
+  height: 30px;
+  margin: -4px 0;
+  border: 0;
+  border-radius: 50%;
+  background: transparent;
+  color: var(--muted);
+  opacity: 0.55;
+  cursor: pointer;
+}
+
+.casa-borrar:hover,
+.casa-borrar:focus-visible,
+.casa-borrar[aria-expanded='true'] {
+  opacity: 1;
+  background: var(--surface-2);
+}
+
+.casa-timeline li[data-borrando] {
+  background: color-mix(in srgb, var(--danger, #c0392b) 7%, transparent);
+  border-radius: 12px;
+}
+
+.casa-timeline li[data-borrando]::before {
+  top: 17px;
+}
+
+.casa-borrar-confirma {
+  flex-basis: 100%;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 2px 0 2px 44px;
+}
+
 .casa-chip-extra {
   margin-left: 6px;
   padding: 1px 7px;

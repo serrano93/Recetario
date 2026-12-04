@@ -5,6 +5,7 @@ import {
   alternarKudos,
   asignarPersonas,
   bitacora,
+  borrarEntrada,
   graciasRecibidas,
   balance,
   CATALOGO_BASE,
@@ -399,5 +400,38 @@ describe('viajes (casa en pausa)', () => {
     expect(limpio.pausasCasa).toEqual([{ ...p, desde: '2026-12-03', hasta: '2026-12-10' }]);
     const a = { ...limpio, pausasCasa: [] };
     expect(merge(a, limpio).pausasCasa).toHaveLength(1);
+  });
+});
+
+describe('borrar de la bitacora', () => {
+  const extra = { ...hecha('x', HOY, 'andrea'), id: 'ex', tareaId: undefined, extra: true };
+  const tareaHecha = { ...hecha('banos', HOY, 'javi'), id: 'rb', kudos: { andrea: '2026-12-02T19:00:00' } };
+  const canje = { id: 'cj1', recompensaId: 'cine', titulo: 'Cine', coste: 50, quien: 'javi', fecha: HOY };
+  const entradas = bitacora([extra, tareaHecha], [canje], LUNES, HOY);
+  const entrada = (clave: string) => entradas.find((e) => e.clave === clave)!;
+  const regs = [extra, tareaHecha];
+
+  it('una extra desaparece', () => {
+    expect(borrarEntrada(entrada('h_ex'), regs)?.borrar).toEqual({ tipo: 'registro', id: 'ex' });
+  });
+
+  it('una tarea del catalogo vuelve a pendiente sin sus gracias', () => {
+    const b = borrarEntrada(entrada('h_rb'), regs)!;
+    expect(b.guardar?.hechoPor).toBeUndefined();
+    expect(b.guardar?.kudos).toEqual({ andrea: '' });
+    expect(bitacora([b.guardar!], [], LUNES, HOY)).toHaveLength(0);
+  });
+
+  it('unas gracias se retiran y la tarea sigue hecha', () => {
+    const b = borrarEntrada(entrada('k_rb_andrea'), regs)!;
+    expect(b.guardar?.hechoPor).toBe('javi');
+    expect(b.guardar?.kudos?.andrea).toBe('');
+  });
+
+  it('un canje se anula y un no aplica vuelve a pendiente', () => {
+    expect(borrarEntrada(entrada('c_cj1'), regs)?.borrar).toEqual({ tipo: 'canje', id: 'cj1' });
+    const na = marcarNoAplica({ ...tareaHecha, hechoPor: undefined, hechoEn: undefined }, 'andrea');
+    const e = bitacora([na], [], LUNES, '2026-12-31')[0];
+    expect(borrarEntrada(e, [na])?.guardar?.noAplica).toBeUndefined();
   });
 });

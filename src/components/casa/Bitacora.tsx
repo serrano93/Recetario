@@ -1,7 +1,9 @@
 import { useMemo, useState } from 'react';
 import type { CanjeCasa, CronicaCasa, Person, RegistroCasa } from '../../types.js';
-import { bitacora, diaDe, horaDe } from '../../lib/casa.js';
+import { bitacora, borrarEntrada, diaDe, horaDe } from '../../lib/casa.js';
+import type { Borrado } from '../../lib/casa.js';
 import { addDays, dayName, dayNumber, monthName } from '../../lib/dates.js';
+import { IconTrash } from '../icons.js';
 import { Mini } from './Tarjeta.js';
 
 const MAYUS = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
@@ -14,14 +16,19 @@ export function BitacoraCasa({
   cronicas,
   personas,
   hoy,
+  onBorrar,
 }: {
   registros: RegistroCasa[];
   canjes: CanjeCasa[];
   cronicas: CronicaCasa[];
   personas: Person[];
   hoy: string;
+  /** Deshace algo apuntado por error. */
+  onBorrar: (b: Borrado) => void;
 }) {
   const [dias, setDias] = useState(VENTANA);
+  /** La entrada que se esta a punto de borrar (se confirma en la misma linea). */
+  const [borrando, setBorrando] = useState<string | null>(null);
   const desde = addDays(hoy, -dias + 1);
   const entradas = useMemo(() => bitacora(registros, canjes, desde, hoy), [registros, canjes, desde, hoy]);
   const hayMas = registros.some((r) => r.hechoEn && diaDe(r.hechoEn) < desde) || canjes.some((c) => c.fecha < desde);
@@ -87,8 +94,9 @@ export function BitacoraCasa({
               <ol className="casa-timeline">
                 {lista.map((e) => {
                   const quien = persona(e.quien);
+                  const borrado = borrando === e.clave ? borrarEntrada(e, registros) : null;
                   return (
-                    <li key={e.clave} data-tipo={e.tipo} style={{ ['--autor' as string]: quien?.color }}>
+                    <li key={e.clave} data-tipo={e.tipo} data-borrando={borrado ? true : undefined} style={{ ['--autor' as string]: quien?.color }}>
                       <span className="casa-hora">{horaDe(e.instante)}</span>
                       <Mini persona={quien} size={22} />
                       <span className="grow small">
@@ -119,6 +127,33 @@ export function BitacoraCasa({
                           {e.puntos > 0 ? '+' : '−'}
                           {Math.abs(e.puntos)}
                         </span>
+                      )}
+                      <button
+                        type="button"
+                        className="casa-borrar"
+                        aria-label={`Borrar «${e.texto}» de la bitácora`}
+                        aria-expanded={!!borrado}
+                        onClick={() => setBorrando(borrado ? null : e.clave)}
+                      >
+                        <IconTrash size={15} />
+                      </button>
+                      {borrado && (
+                        <div className="casa-borrar-confirma" role="group" aria-label="Confirmar borrado">
+                          <span className="tiny grow">¿Lo borro? {borrado.aviso}</span>
+                          <button type="button" className="btn btn-sm" onClick={() => setBorrando(null)}>
+                            No
+                          </button>
+                          <button
+                            type="button"
+                            className="btn btn-sm btn-danger"
+                            onClick={() => {
+                              onBorrar(borrado);
+                              setBorrando(null);
+                            }}
+                          >
+                            Borrar
+                          </button>
+                        </div>
                       )}
                     </li>
                   );

@@ -122,6 +122,7 @@ export function useCasa() {
         mutar((d) => ({ ...d, recompensas: (d.recompensas.length ? d.recompensas : RECOMPENSAS_BASE).filter((x) => x.id !== id) }), [id]),
       empezarCatalogo: () => mutar((d) => ({ ...d, tareas: upsert(d.tareas, CATALOGO_BASE.map((x) => sellar(x))) })),
       canjear: (c: CanjeCasa) => mutar((d) => ({ ...d, canjes: [...d.canjes, sellar(c)] })),
+      borrarCanje: (id: string) => mutar((d) => ({ ...d, canjes: d.canjes.filter((c) => c.id !== id) }), [id]),
       guardarCronica: (c: CronicaCasa) => mutar((d) => ({ ...d, cronicas: upsert(d.cronicas, [sellar(c)]) })),
       /** Un viaje: esos dias no toca nada (lo pendiente se recoloca solo al volver). */
       guardarPausa: (p: PausaCasa) => mutar((d) => ({ ...d, pausas: upsert(d.pausas, [sellar(p)]) })),

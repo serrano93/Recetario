@@ -592,7 +592,18 @@ export function CasaView() {
             )}
 
             {seccion === 'bitacora' && (
-              <BitacoraCasa registros={doc.registros} canjes={doc.canjes} cronicas={doc.cronicas} personas={personas} hoy={hoy} />
+              <BitacoraCasa
+                registros={doc.registros}
+                canjes={doc.canjes}
+                cronicas={doc.cronicas}
+                personas={personas}
+                hoy={hoy}
+                onBorrar={(b) => {
+                  if (b.guardar) guardarRegistros([b.guardar]);
+                  if (b.borrar?.tipo === 'registro') casa.borrarRegistro(b.borrar.id);
+                  if (b.borrar?.tipo === 'canje') casa.borrarCanje(b.borrar.id);
+                }}
+              />
             )}
 
             {seccion === 'catalogo' && (

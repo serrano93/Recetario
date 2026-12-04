@@ -761,6 +761,37 @@ export function bitacora(registros: RegistroCasa[], canjes: CanjeCasa[], desde: 
   return salida.sort((a, b) => b.instante.localeCompare(a.instante) || a.clave.localeCompare(b.clave));
 }
 
+/** Que pasa al borrar una entrada de la bitacora (algo apuntado por error). */
+export interface Borrado {
+  /** Registro que queda como nuevo estado. */
+  guardar?: RegistroCasa;
+  /** Registro (extra) o canje que desaparece. */
+  borrar?: { tipo: 'registro' | 'canje'; id: string };
+  /** Lo que se le cuenta a la persona antes de confirmar. */
+  aviso: string;
+}
+
+/**
+ * Borrar de la bitacora deshace lo apuntado: una extra desaparece, una tarea
+ * del catalogo vuelve a pendiente (sin sus gracias), unas gracias se retiran,
+ * un "no aplica" vuelve a pendiente y un canje se anula devolviendo los puntos.
+ */
+export function borrarEntrada(e: EntradaBitacora, registros: RegistroCasa[]): Borrado | null {
+  if (e.tipo === 'canje') {
+    return { borrar: { tipo: 'canje', id: e.clave.slice(2) }, aviso: `Se anula el canje y vuelven ${-(e.puntos ?? 0)} pts.` };
+  }
+  const r = registros.find((x) => x.id === e.registroId);
+  if (!r) return null;
+  if (e.tipo === 'gracias') {
+    return { guardar: { ...soloRegistro(r), kudos: { ...(r.kudos ?? {}), [e.quien]: '' } }, aviso: 'Se quitan las gracias.' };
+  }
+  if (e.tipo === 'noaplica') return { guardar: deshacer(r), aviso: 'Vuelve a estar pendiente.' };
+  if (r.extra || !r.tareaId) return { borrar: { tipo: 'registro', id: r.id }, aviso: `Se borra la extra y sus ${e.puntos ?? 0} pts.` };
+  // Las gracias se vacian con '' para que la fusion no las devuelva.
+  const kudos = r.kudos ? Object.fromEntries(Object.keys(r.kudos).map((k) => [k, ''])) : undefined;
+  return { guardar: { ...deshacer(r), kudos }, aviso: `Vuelve a estar pendiente y se restan ${e.puntos ?? 0} pts.` };
+}
+
 /* --- Gracias recibidas --------------------------------------------------- */
 
 export interface GraciaRecibida {

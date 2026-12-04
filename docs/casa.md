@@ -235,7 +235,11 @@ Arriba están siempre la salud de la casa y la barra de equilibrio, y debajo cua
   movimientos. *Mover a…* en la ficha de cada tarea es la alternativa accesible.
 - **Bitácora**: la actividad de los últimos 14 días (se pueden cargar más), agrupada por
   día con los puntos de cada uno. Recoge quién hizo qué y a qué hora, las gracias dadas y
-  los canjes de la tienda. Encima, las crónicas de semanas anteriores.
+  los canjes de la tienda. Encima, las crónicas de semanas anteriores. Cada entrada tiene
+  una papelera para lo apuntado por error, que pide confirmación en la misma línea: una
+  extra se borra, una tarea del catálogo vuelve a pendiente (y pierde sus gracias), unas
+  gracias se retiran, un *no aplica* vuelve a pendiente y un canje se anula devolviendo
+  los puntos.
 - **Catálogo**: las tareas agrupadas en diarias, semanales y mantenimiento, con la última
   vez que se hizo cada una. Cada tarea se puede editar (con *Estimar* por IA), pausar o
   borrar. Editar una tarea actualiza también lo pendiente de hoy en adelante, y borrarla
