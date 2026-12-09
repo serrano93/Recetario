@@ -436,6 +436,38 @@ export function balance(semana: SemanaCasa, personas: Person[]): Balance {
 }
 
 /**
+ * El balance de siempre: todo lo hecho desde el primer dia, semana tras
+ * semana. Los puntos no se reinician el lunes; si no, el que se ha matado
+ * una semana empieza la siguiente igual que el otro y el equilibrio no
+ * significa nada. Se calcula semana a semana para contar bien los bonus.
+ */
+export function balanceTotal(datos: DatosCasa, personas: Person[], hoy: string): Balance {
+  const hechas = datos.registros.filter((r) => r.hechoPor);
+  const total = balance({ lunes: lunesDe(hoy), dias: [], comodines: [], porGuardar: [] }, personas);
+  if (hechas.length === 0) return total;
+  const primero = lunesDe(hechas.reduce((m, r) => (r.fecha < m ? r.fecha : m), hoy));
+  const ultimo = lunesDe(hechas.reduce((m, r) => (r.fecha > m ? r.fecha : m), hoy));
+  const de = new Map(total.aportes.map((a) => [a.persona, a]));
+  for (let l = primero; l <= ultimo; l = addDays(l, 7)) {
+    const b = balance(semanaCasa(datos, l, hoy), personas);
+    for (const x of b.aportes) {
+      const a = de.get(x.persona)!;
+      a.puntos += x.puntos;
+      a.minutos += x.minutos;
+      a.micro += x.micro;
+      a.tareas += x.tareas;
+      a.kudos += x.kudos;
+    }
+    total.diasBonus += b.diasBonus;
+  }
+  total.total = total.aportes.reduce((s, a) => s + a.puntos, 0);
+  total.fraccion = total.total > 0 && total.aportes[0] ? total.aportes[0].puntos / total.total : 0.5;
+  total.equilibrado = total.fraccion >= EQUILIBRIO.min && total.fraccion <= EQUILIBRIO.max;
+  total.puntosEquipo = total.diasBonus * BONUS_DIA;
+  return total;
+}
+
+/**
  * Salud de la casa (0-100). Empieza la semana al 100 y cada cosa que se queda
  * sin hacer resta: una diaria olvidada 2, una semanal pasada de su dia 4, 6 u
  * 8 segun lo pesada que sea, y una periodica vencida 2 por dia (maximo 10).

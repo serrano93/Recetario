@@ -8,6 +8,7 @@ import {
   borrarEntrada,
   graciasRecibidas,
   balance,
+  balanceTotal,
   CATALOGO_BASE,
   completar,
   deshacer,
@@ -433,5 +434,27 @@ describe('borrar de la bitacora', () => {
     const na = marcarNoAplica({ ...tareaHecha, hechoPor: undefined, hechoEn: undefined }, 'andrea');
     const e = bitacora([na], [], LUNES, '2026-12-31')[0];
     expect(borrarEntrada(e, [na])?.guardar?.noAplica).toBeUndefined();
+  });
+});
+
+describe('balance acumulado', () => {
+  it('no se reinicia el lunes: suma todas las semanas', () => {
+    const tareas = [tarea('banos', { minutos: 30 })];
+    const registros = [
+      { ...hecha('banos', '2026-11-18', 'javi', { minutos: 30 }), id: 'a' },
+      { ...hecha('banos', '2026-11-25', 'javi', { minutos: 30 }), id: 'b' },
+      { ...hecha('banos', HOY, 'andrea', { minutos: 30 }), id: 'c' },
+    ];
+    const datos = { tareas, registros };
+    const semana = balance(semanaCasa(datos, LUNES, HOY), personas);
+    const total = balanceTotal(datos, personas, HOY);
+    expect(semana.aportes.map((a) => a.puntos)).toEqual([0, 30]);
+    expect(total.aportes.map((a) => a.puntos)).toEqual([60, 30]);
+    expect(total.total).toBe(90);
+    expect(total.equilibrado).toBe(false);
+  });
+
+  it('sin nada hecho, a la mitad', () => {
+    expect(balanceTotal({ tareas: [], registros: [] }, personas, HOY).fraccion).toBe(0.5);
   });
 });

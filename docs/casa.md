@@ -190,8 +190,12 @@ Con Supabase se añadiría RLS por `household` en todas las tablas.
 - **Salud de la casa**: empieza en 100. Resta 2 por cada diaria olvidada; 4, 6 u 8 por cada
   semanal pasada de su día, según la pereza; y 2 por cada día de retraso de una periódica,
   con un máximo de 10 por tarea.
-- **Equilibrio**: es una barra con los puntos de la semana. La zona 45–55 % se marca en el centro.
-  Al lado van los minutos, las micro-tareas (diarias, ligeras y extras) y las gracias recibidas.
+- **Equilibrio**: es una barra con los puntos **acumulados desde el principio**; no se
+  reinicia el lunes. La zona 45–55 % se marca en el centro. Al lado van los minutos, las
+  micro-tareas (diarias, ligeras y extras), las gracias recibidas y, debajo, lo sumado esta
+  semana. El reparto (con o sin IA) compensa con ese acumulado: quien va por detrás recibe
+  más. La crónica del domingo sigue hablando solo de su semana, y la salud de la casa
+  también es semanal.
 - **Tienda**: el saldo de cada uno es lo que ha hecho, en puntos, menos lo que ha canjeado.
 
 ## 4. Prompts de IA (`src/lib/casaIA.ts`)

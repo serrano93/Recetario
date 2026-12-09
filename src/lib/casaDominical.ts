@@ -1,6 +1,6 @@
 import type { AppData, CronicaCasa, Person, PersonId, PlanEvent, RegistroCasa } from '../types.js';
 import type { Balance, DatosCasa, SemanaCasa } from './casa.js';
-import { asignarPersonas, balance, lunesDe, salud, semanaCasa, sePuedeMover, soloRegistro } from './casa.js';
+import { asignarPersonas, balance, balanceTotal, lunesDe, salud, semanaCasa, sePuedeMover, soloRegistro } from './casa.js';
 import type { Asignacion, PeticionCronica, PeticionPlan } from './casaIA.js';
 import { addDays, dayName, fromISO, isBetween } from './dates.js';
 
@@ -152,7 +152,8 @@ export async function trabajoDominical(data: AppData, hoy: string, ia?: IACasa):
       const semana = semanaCasa(datos, lunes, hoy);
       const regs = porRepartir(semana, lunes);
       if (regs.length) {
-        const peticion = peticionPlan(data, semana, lunes, regs, balance(semana, data.people));
+        // El reparto compensa con lo acumulado de siempre, no solo con la semana.
+        const peticion = peticionPlan(data, semana, lunes, regs, balanceTotal(datos, data.people, hoy));
         let asignaciones: Asignacion[] = [];
         try {
           asignaciones = ia ? (await ia.planificar(peticion)).asignaciones : [];

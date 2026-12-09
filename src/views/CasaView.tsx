@@ -18,6 +18,7 @@ import {
   alternarKudos,
   asignarPersonas,
   balance,
+  balanceTotal,
   completar,
   deshacer,
   EMOJI_ZONA,
@@ -60,7 +61,7 @@ function leerSeccion(): Seccion {
 }
 
 /** Barra única del 100 % repartida entre los dos, con la zona de equilibrio marcada. */
-function BarraEquilibrio({ bal, personas }: { bal: Balance; personas: Person[] }) {
+function BarraEquilibrio({ bal, semana, personas }: { bal: Balance; semana: Balance; personas: Person[] }) {
   const [a, b] = personas;
   const pa = Math.round(bal.fraccion * 100);
   return (
@@ -70,13 +71,13 @@ function BarraEquilibrio({ bal, personas }: { bal: Balance; personas: Person[] }
           <strong>{a?.name}</strong> {pa}%
         </span>
         <span className={bal.equilibrado ? 'casa-ok' : 'casa-aviso'}>
-          {bal.total === 0 ? 'Semana en blanco' : bal.equilibrado ? 'En equilibrio' : 'Algo descompensado'}
+          {bal.total === 0 ? 'Aún sin puntos' : bal.equilibrado ? 'En equilibrio' : 'Algo descompensado'}
         </span>
         <span className="grow" style={{ textAlign: 'right' }}>
           {100 - pa}% <strong>{b?.name}</strong>
         </span>
       </div>
-      <div className="casa-barra" role="img" aria-label={`Contribución de la semana: ${a?.name} ${pa} %, ${b?.name} ${100 - pa} %`}>
+      <div className="casa-barra" role="img" aria-label={`Contribución acumulada: ${a?.name} ${pa} %, ${b?.name} ${100 - pa} %`}>
         <span style={{ width: `${pa}%`, background: bal.total ? a?.color : 'var(--casa-vacio)' }} />
         <span style={{ width: `${100 - pa}%`, background: bal.total ? b?.color : 'var(--casa-vacio)' }} />
         <i className="casa-zona-eq" style={{ left: `${EQUILIBRIO.min * 100}%`, width: `${(EQUILIBRIO.max - EQUILIBRIO.min) * 100}%` }} />
@@ -88,6 +89,9 @@ function BarraEquilibrio({ bal, personas }: { bal: Balance; personas: Person[] }
             <div key={x.persona} className="tiny">
               <strong>{x.puntos}</strong> pts · {x.minutos} min · {x.micro} micro · ❤ {x.kudos}
               <span className="sr-only"> de {p?.name}</span>
+              <div className="casa-semana-pts">
+                +{semana.aportes.find((y) => y.persona === x.persona)?.puntos ?? 0} esta semana
+              </div>
             </div>
           );
         })}
@@ -153,7 +157,9 @@ export function CasaView() {
   const semana = useMemo(() => (lunes === lunesHoy ? semanaActual : semanaCasa(datos, lunes, hoy)), [datos, lunes, lunesHoy, hoy, semanaActual]);
   // Las barras de arriba: la semana que se mira en "Semana"; en lo demas, la actual.
   const vista = seccion === 'semana' ? semana : semanaActual;
-  const bal = useMemo(() => balance(vista, personas), [vista, personas]);
+  // La barra lleva lo acumulado de siempre; la semana que se mira va aparte.
+  const balSemana = useMemo(() => balance(vista, personas), [vista, personas]);
+  const bal = useMemo(() => balanceTotal(datos, personas, hoy), [datos, personas, hoy]);
   const saludCasa = useMemo(() => salud(vista, datos, hoy), [vista, datos, hoy]);
   const zonas = useMemo(() => radar(datos, hoy), [datos, hoy]);
   const esActual = lunes === lunesHoy;
@@ -269,7 +275,7 @@ export function CasaView() {
   const pedirCronica = async () => {
     setIa('cronica');
     try {
-      const c = await escribirCronica(peticionCronica(semana, bal, personas, saludCasa));
+      const c = await escribirCronica(peticionCronica(semana, balSemana, personas, saludCasa));
       const nueva: CronicaCasa = { id: `cr_${lunes}`, semana: lunes, titulo: c.titulo, texto: c.texto, destacados: c.destacados };
       casa.guardarCronica(nueva);
     } catch (e) {
@@ -345,7 +351,7 @@ export function CasaView() {
             </div>
           )}
           <BarraSalud valor={saludCasa} bonus={bal.puntosEquipo} />
-          <BarraEquilibrio bal={bal} personas={personas} />
+          <BarraEquilibrio bal={bal} semana={balSemana} personas={personas} />
           {!vacio && (
             <div className="casa-secciones" role="tablist" aria-label="Secciones de la casa">
               {SECCIONES.map((s) => (
@@ -584,7 +590,7 @@ export function CasaView() {
                       Se escribe sola el lunes por la mañana con lo que ha hecho cada uno — lo grande y lo que no se ve.
                     </p>
                   )}
-                  <button type="button" className="btn btn-sm" disabled={!!ia || bal.total === 0} onClick={() => void pedirCronica()}>
+                  <button type="button" className="btn btn-sm" disabled={!!ia || balSemana.total === 0} onClick={() => void pedirCronica()}>
                     <IconSparkle size={16} /> {ia === 'cronica' ? 'Escribiendo…' : cronica ? 'Reescribir' : 'Escribirla ya'}
                   </button>
                 </section>

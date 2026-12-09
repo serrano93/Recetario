@@ -179,7 +179,7 @@ ${schema(SCHEMA_PLANIFICADOR)}
 Reglas, por orden de prioridad:
 1. Cada tarea que te doy aparece EXACTAMENTE una vez, con un tarea_id de la lista, una fecha de la lista de dias y un persona_id de la lista de personas.
 2. Nunca asignes una tarea a una persona en una fecha en la que esta fuera.
-3. Los puntos totales de la semana (los que ya llevan + los que asignas) deben quedar lo mas cerca posible del 50 % para cada uno; nunca fuera del 45-55 % si se puede evitar.
+3. Los puntos acumulados (los que ya llevan desde que empezaron, que no se reinician cada semana, + los que asignas) deben quedar lo mas cerca posible del 50 % para cada uno. Si uno va por detras, asignale mas a el hasta compensar.
 4. Ningun dia sobrecargado: iguala los minutos por dia sumando la carga fija.
 5. Cada tarea lo mas cerca posible de su fecha de vencimiento; las vencidas, cuanto antes.
 6. No pongas dos tareas pesadas (pereza 2) a la misma persona el mismo dia si hay alternativa, y alterna quien hace las mas odiosas.
