@@ -1,5 +1,6 @@
 import type { CronicaCasa, RegistroCasa } from '../../src/types.js';
 import { trabajoDominical } from '../../src/lib/casaDominical.js';
+import { sinPisarHechas } from '../../src/lib/casa.js';
 import type { IACasa } from '../../src/lib/casaDominical.js';
 import { leerCronica, leerPlan, mensajesCronista, mensajesPlanificador } from '../../src/lib/casaIA.js';
 import { today } from '../../src/lib/dates.js';
@@ -38,7 +39,7 @@ export async function cronCasa(hoy = today(), ia: IACasa | undefined = iaReal())
     base: estado.version,
     data: {
       ...estado.data,
-      registrosCasa: unir<RegistroCasa>(estado.data.registrosCasa, r.registros.map(sellar)),
+      registrosCasa: unir<RegistroCasa>(estado.data.registrosCasa, sinPisarHechas(estado.data.registrosCasa ?? [], r.registros).map(sellar)),
       cronicasCasa: unir<CronicaCasa>(estado.data.cronicasCasa, r.cronicas.map(sellar)),
       updatedAt: ahora,
     },

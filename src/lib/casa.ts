@@ -314,6 +314,15 @@ export function semanaCasa({ tareas, registros, pausas = [] }: DatosCasa, lunes:
     porDia.get(r.fecha)!.push(instancia(r, cadencia, true));
     if (r.tareaId) conRegistro.add(tarea?.cadencia === 'diaria' ? `${r.tareaId}@${r.fecha}` : r.tareaId);
   }
+  // La semanal de esta semana puede vivir en otro dia fuera de ella (la movio
+  // "Hoy no llego" un domingo): ya existe y no se vuelve a crear con su mismo id.
+  const ids = new Set(registros.map((r) => r.id));
+  for (const tarea of activas) {
+    if (tarea.cadencia === 'semanal' && ids.has(idSemanal(tarea.id, lunes))) {
+      const r = registros.find((x) => x.id === idSemanal(tarea.id, lunes))!;
+      if (r.fecha < lunes || r.fecha > domingo) conRegistro.add(tarea.id);
+    }
+  }
 
   // 2. Diarias que aun nadie ha tocado: una por dia.
   for (const tarea of activas.filter((x) => x.cadencia === 'diaria')) {
@@ -554,6 +563,15 @@ export function alternarKudos(i: RegistroCasa, quien: PersonId, ahora = new Date
 
 export function tieneKudos(i: RegistroCasa, quien: PersonId): boolean {
   return !!i.kudos?.[quien];
+}
+
+/**
+ * Lo que se genera solo (semanales repartidas, plan del domingo) nunca pisa
+ * algo ya hecho o marcado como "no aplica": eso es de una persona y no se pierde.
+ */
+export function sinPisarHechas(existentes: RegistroCasa[], nuevos: RegistroCasa[]): RegistroCasa[] {
+  const cerradas = new Set(existentes.filter((r) => r.hechoPor || r.noAplica).map((r) => r.id));
+  return nuevos.filter((r) => !cerradas.has(r.id));
 }
 
 /** Quita lo que solo existe en pantalla (cadencia, puntos...) antes de guardar. */

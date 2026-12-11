@@ -25,6 +25,7 @@ import {
   saldo,
   semanaCasa,
   siguienteActivo,
+  sinPisarHechas,
   vencimiento,
 } from './casa.js';
 import { defaultPeople } from './validate.js';
@@ -456,5 +457,22 @@ describe('balance acumulado', () => {
 
   it('sin nada hecho, a la mitad', () => {
     expect(balanceTotal({ tareas: [], registros: [] }, personas, HOY).fraccion).toBe(0.5);
+  });
+});
+
+describe('no se pierde nada apuntado', () => {
+  it('una semanal movida a la semana siguiente no se vuelve a crear ni se pisa', () => {
+    // El domingo 29-nov "Hoy no llego" pasa la semanal al lunes 30 (otra semana).
+    const movida = { ...hecha('banos', LUNES, 'javi'), id: idSemanal('banos', '2026-11-23') };
+    const s = semanaCasa({ tareas: [tarea('banos')], registros: [movida] }, '2026-11-23', '2026-11-29');
+    expect(s.porGuardar.map((r) => r.id)).not.toContain(idSemanal('banos', '2026-11-23'));
+  });
+
+  it('lo generado solo nunca pisa una hecha o un no aplica', () => {
+    const h = { ...hecha('a', HOY), id: 'x' };
+    const na = marcarNoAplica({ ...hecha('b', HOY), id: 'y', hechoPor: undefined, hechoEn: undefined }, 'javi');
+    const libre = { ...hecha('c', HOY), id: 'z', hechoPor: undefined, hechoEn: undefined };
+    const nuevos = [{ ...h, hechoPor: undefined, hechoEn: undefined }, { ...na, noAplica: undefined }, { ...libre, fecha: '2026-12-03' }];
+    expect(sinPisarHechas([h, na, libre], nuevos).map((r) => r.id)).toEqual(['z']);
   });
 });

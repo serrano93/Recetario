@@ -34,6 +34,7 @@ import {
   radar,
   salud,
   semanaCasa,
+  sinPisarHechas,
   soloRegistro,
   ultimaVez,
 } from '../lib/casa.js';
@@ -169,8 +170,9 @@ export function CasaView() {
   // Las semanales de esta semana se reparten solas y se guardan una vez, para
   // que no cambien de dia cada vez que se completa otra cosa.
   useEffect(() => {
-    if (semanaActual.porGuardar.length) guardarRegistros(semanaActual.porGuardar);
-  }, [semanaActual.porGuardar, guardarRegistros]);
+    const nuevas = sinPisarHechas(doc.registros, semanaActual.porGuardar);
+    if (nuevas.length) guardarRegistros(nuevas);
+  }, [semanaActual.porGuardar, guardarRegistros, doc.registros]);
 
   // Avisos que se van solos.
   useEffect(() => {
@@ -261,11 +263,11 @@ export function CasaView() {
     setIa('plan');
     try {
       const r = await planificarSemana(peticion);
-      guardarRegistros(aplicarPlan(regs, r.asignaciones, peticion));
+      guardarRegistros(sinPisarHechas(doc.registros, aplicarPlan(regs, r.asignaciones, peticion)));
       setAviso({ texto: [r.resumen || 'Semana repartida.', ...r.avisos].join(' ') });
     } catch (e) {
       // Sin IA tambien se reparte: mismos dias, personas al 50 %.
-      guardarRegistros(asignarPersonas(regs, peticion.personas, peticion.llevan));
+      guardarRegistros(sinPisarHechas(doc.registros, asignarPersonas(regs, peticion.personas, peticion.llevan)));
       setAviso({ texto: `La IA no responde (${e instanceof Error ? e.message : String(e)}). Lo he repartido sin ella.`, error: true });
     } finally {
       setIa(null);
